@@ -7,6 +7,210 @@
 // Original code: MIT License
 //==============================================================================
 
+namespace
+{
+struct EqMorphCoeffs
+{
+    double a0 = 1.0;
+    double a1 = 0.0;
+    double a2 = 0.0;
+    double b1 = 0.0;
+    double b2 = 0.0;
+};
+
+struct EqMorphRuntime
+{
+    EqMorphCoeffs coeffs;
+    double trimLinear = 1.0;
+    double normalizedFreq = 0.001;
+};
+
+inline bool areFinite(const EqMorphCoeffs& c)
+{
+    return std::isfinite(c.a0) && std::isfinite(c.a1) && std::isfinite(c.a2)
+        && std::isfinite(c.b1) && std::isfinite(c.b2);
+}
+
+inline EqMorphCoeffs lerp(const EqMorphCoeffs& a, const EqMorphCoeffs& b, double m)
+{
+    const auto t = juce::jlimit(0.0, 1.0, m);
+    EqMorphCoeffs out;
+    out.a0 = a.a0 + ((b.a0 - a.a0) * t);
+    out.a1 = a.a1 + ((b.a1 - a.a1) * t);
+    out.a2 = a.a2 + ((b.a2 - a.a2) * t);
+    out.b1 = a.b1 + ((b.b1 - a.b1) * t);
+    out.b2 = a.b2 + ((b.b2 - a.b2) * t);
+    return out;
+}
+
+inline double cutoffNormToHz(double normalized)
+{
+    const auto t = juce::jlimit(0.0, 1.0, normalized);
+    return 20.0 * std::pow(1000.0, t);
+}
+
+inline void biquadKernelFromResonance(double frequencyHz, double sampleRate, double resonance, double& K, double& norm)
+{
+    const auto clampedFrequency = juce::jlimit(20.0, sampleRate * 0.45, frequencyHz);
+    const auto normalizedFrequency = clampedFrequency / sampleRate;
+    K = std::tan(juce::MathConstants<double>::pi * normalizedFrequency);
+    norm = 1.0 / (1.0 + (K / resonance) + (K * K));
+}
+
+inline EqMorphCoeffs makePeaking(double sampleRate, double frequencyHz, double gainDb, double q)
+{
+    const auto gainClamped = juce::jlimit(-18.0, 18.0, gainDb);
+    const auto qClamped = juce::jlimit(0.3, 8.0, q);
+    const auto V = std::pow(10.0, std::abs(gainClamped) / 20.0);
+
+    double K = 0.0;
+    double norm = 1.0;
+    biquadKernelFromResonance(frequencyHz, sampleRate, qClamped, K, norm);
+
+    EqMorphCoeffs c;
+    if (gainClamped >= 0.0)
+    {
+        const auto boostNorm = 1.0 / (1.0 + ((1.0 / qClamped) * K) + (K * K));
+        c.a0 = (1.0 + ((V / qClamped) * K) + (K * K)) * boostNorm;
+        c.a1 = (2.0 * ((K * K) - 1.0)) * boostNorm;
+        c.a2 = (1.0 - ((V / qClamped) * K) + (K * K)) * boostNorm;
+        c.b1 = c.a1;
+        c.b2 = (1.0 - ((1.0 / qClamped) * K) + (K * K)) * boostNorm;
+    }
+    else
+    {
+        const auto cutNorm = 1.0 / (1.0 + ((V / qClamped) * K) + (K * K));
+        c.a0 = (1.0 + ((1.0 / qClamped) * K) + (K * K)) * cutNorm;
+        c.a1 = (2.0 * ((K * K) - 1.0)) * cutNorm;
+        c.a2 = (1.0 - ((1.0 / qClamped) * K) + (K * K)) * cutNorm;
+        c.b1 = c.a1;
+        c.b2 = (1.0 - ((V / qClamped) * K) + (K * K)) * cutNorm;
+    }
+
+    return c;
+}
+
+inline EqMorphCoeffs makeLowShelf(double sampleRate, double frequencyHz, double gainDb)
+{
+    const auto gainClamped = juce::jlimit(-18.0, 18.0, gainDb);
+    const auto V = std::pow(10.0, std::abs(gainClamped) / 20.0);
+    constexpr double sqrtTwo = 1.4142135623730951;
+
+    double K = 0.0;
+    double norm = 1.0;
+    biquadKernelFromResonance(frequencyHz, sampleRate, sqrtTwo, K, norm);
+
+    const auto sqrtTwoV = std::sqrt(2.0 * V);
+    EqMorphCoeffs c;
+    if (gainClamped >= 0.0)
+    {
+        const auto boostNorm = 1.0 / (1.0 + (sqrtTwo * K) + (K * K));
+        c.a0 = (1.0 + (sqrtTwoV * K) + (V * K * K)) * boostNorm;
+        c.a1 = (2.0 * ((V * K * K) - 1.0)) * boostNorm;
+        c.a2 = (1.0 - (sqrtTwoV * K) + (V * K * K)) * boostNorm;
+        c.b1 = (2.0 * ((K * K) - 1.0)) * boostNorm;
+        c.b2 = (1.0 - (sqrtTwo * K) + (K * K)) * boostNorm;
+    }
+    else
+    {
+        const auto cutNorm = 1.0 / (1.0 + (sqrtTwoV * K) + (V * K * K));
+        c.a0 = (1.0 + (sqrtTwo * K) + (K * K)) * cutNorm;
+        c.a1 = (2.0 * ((K * K) - 1.0)) * cutNorm;
+        c.a2 = (1.0 - (sqrtTwo * K) + (K * K)) * cutNorm;
+        c.b1 = (2.0 * ((V * K * K) - 1.0)) * cutNorm;
+        c.b2 = (1.0 - (sqrtTwoV * K) + (V * K * K)) * cutNorm;
+    }
+
+    return c;
+}
+
+inline EqMorphCoeffs makeHighShelf(double sampleRate, double frequencyHz, double gainDb)
+{
+    const auto gainClamped = juce::jlimit(-18.0, 18.0, gainDb);
+    const auto V = std::pow(10.0, std::abs(gainClamped) / 20.0);
+    constexpr double sqrtTwo = 1.4142135623730951;
+
+    double K = 0.0;
+    double norm = 1.0;
+    biquadKernelFromResonance(frequencyHz, sampleRate, sqrtTwo, K, norm);
+
+    const auto sqrtTwoV = std::sqrt(2.0 * V);
+    EqMorphCoeffs c;
+    if (gainClamped >= 0.0)
+    {
+        const auto boostNorm = 1.0 / (1.0 + (sqrtTwo * K) + (K * K));
+        c.a0 = (V + (sqrtTwoV * K) + (K * K)) * boostNorm;
+        c.a1 = (2.0 * ((K * K) - V)) * boostNorm;
+        c.a2 = (V - (sqrtTwoV * K) + (K * K)) * boostNorm;
+        c.b1 = (2.0 * ((K * K) - 1.0)) * boostNorm;
+        c.b2 = (1.0 - (sqrtTwo * K) + (K * K)) * boostNorm;
+    }
+    else
+    {
+        const auto cutNorm = 1.0 / (V + (sqrtTwoV * K) + (K * K));
+        c.a0 = (1.0 + (sqrtTwo * K) + (K * K)) * cutNorm;
+        c.a1 = (2.0 * ((K * K) - 1.0)) * cutNorm;
+        c.a2 = (1.0 - (sqrtTwo * K) + (K * K)) * cutNorm;
+        c.b1 = (2.0 * ((K * K) - V)) * cutNorm;
+        c.b2 = (V - (sqrtTwoV * K) + (K * K)) * cutNorm;
+    }
+
+    return c;
+}
+
+inline EqMorphCoeffs buildEqFrameCoeffs(ZEqFrameType frameType, double frequencyHz, double sampleRate)
+{
+    constexpr double bakedPeakGainDb = 10.0;
+    constexpr double bakedPeakQ = 1.7;
+    constexpr double bakedShelfGainDb = 10.0;
+
+    const auto maxHz = sampleRate * 0.45;
+    const auto clamped = juce::jlimit(20.0, maxHz, frequencyHz);
+
+    switch (frameType)
+    {
+        case ZEqFrameType::ZPeak:
+            return makePeaking(sampleRate, clamped, bakedPeakGainDb, bakedPeakQ);
+
+        case ZEqFrameType::ZLowPeak:
+            return makePeaking(sampleRate, juce::jlimit(20.0, std::min(2000.0, maxHz), clamped), bakedPeakGainDb, bakedPeakQ);
+
+        case ZEqFrameType::ZHighPeak:
+            return makePeaking(sampleRate, juce::jlimit(std::min(2000.0, maxHz), maxHz, clamped), bakedPeakGainDb, bakedPeakQ);
+
+        case ZEqFrameType::ZLowShelf:
+            return makeLowShelf(sampleRate, clamped, bakedShelfGainDb);
+
+        case ZEqFrameType::ZHighShelf:
+            return makeHighShelf(sampleRate, clamped, bakedShelfGainDb);
+    }
+
+    return {};
+}
+
+inline EqMorphRuntime buildEqMorphRuntime(ZFilterProcessor::FilterType filterType, double cutoffNorm, double sampleRate)
+{
+    EqMorphRuntime runtime;
+    if (!ZFilterProcessor::isEqMorphType(filterType))
+        return runtime;
+
+    const auto& preset = ZFilterProcessor::getEqMorphPreset(filterType);
+    const auto freqHz = juce::jlimit(20.0, sampleRate * 0.45, cutoffNormToHz(cutoffNorm));
+    const auto coeffA = buildEqFrameCoeffs(preset.a, freqHz, sampleRate);
+    const auto coeffB = buildEqFrameCoeffs(preset.b, freqHz, sampleRate);
+    runtime.coeffs = lerp(coeffA, coeffB, preset.bakedMorph);
+
+    if (!areFinite(runtime.coeffs))
+        runtime.coeffs = coeffA;
+    if (!areFinite(runtime.coeffs))
+        runtime.coeffs = {};
+
+    runtime.trimLinear = juce::Decibels::decibelsToGain((double)preset.bakedTrimDb);
+    runtime.normalizedFreq = freqHz / sampleRate;
+    return runtime;
+}
+} // namespace
+
 ZFilterProcessor::ZFilterProcessor()
     : AudioProcessor(BusesProperties()
                      .withInput("Input", juce::AudioChannelSet::stereo(), true)
@@ -17,6 +221,97 @@ ZFilterProcessor::ZFilterProcessor()
 
 ZFilterProcessor::~ZFilterProcessor() {}
 
+juce::StringArray ZFilterProcessor::getFilterTypeChoiceNames()
+{
+    return juce::StringArray
+    {
+        "Lowpass",
+        "Highpass",
+        "Bandpass",
+        "Notch",
+        "Peak->LowShelf",
+        "Peak->HighShelf",
+        "LowPeak->LowShelf",
+        "HighPeak->HighShelf",
+        "LowPeak->HighShelf",
+        "HighPeak->LowShelf",
+        "LowShelf->HighShelf",
+        "LowPeak->HighPeak"
+    };
+}
+
+const char* ZFilterProcessor::getFilterTypeShortName(FilterType type) noexcept
+{
+    switch (type)
+    {
+        case Lowpass: return "LP";
+        case Highpass: return "HP";
+        case Bandpass: return "BP";
+        case Notch: return "NT";
+        case EQ_Peak_to_LowShelf: return "PEAK->LS";
+        case EQ_Peak_to_HighShelf: return "PEAK->HS";
+        case EQ_LowPeak_to_LowShelf: return "LPk->LS";
+        case EQ_HighPeak_to_HighShelf: return "HPk->HS";
+        case EQ_LowPeak_to_HighShelf: return "LPk->HS";
+        case EQ_HighPeak_to_LowShelf: return "HPk->LS";
+        case EQ_LowShelf_to_HighShelf: return "LS->HS";
+        case EQ_LowPeak_to_HighPeak: return "LPk->HPk";
+        case FilterTypeCount: break;
+    }
+
+    return "LP";
+}
+
+const char* ZFilterProcessor::getFilterTypeDisplayName(FilterType type) noexcept
+{
+    switch (type)
+    {
+        case Lowpass: return "LOWPASS";
+        case Highpass: return "HIGHPASS";
+        case Bandpass: return "BANDPASS";
+        case Notch: return "NOTCH";
+        case EQ_Peak_to_LowShelf: return "PEAK->LOWSHELF";
+        case EQ_Peak_to_HighShelf: return "PEAK->HIGHSHELF";
+        case EQ_LowPeak_to_LowShelf: return "LOWPEAK->LOWSHELF";
+        case EQ_HighPeak_to_HighShelf: return "HIGHPEAK->HIGHSHELF";
+        case EQ_LowPeak_to_HighShelf: return "LOWPEAK->HIGHSHELF";
+        case EQ_HighPeak_to_LowShelf: return "HIGHPEAK->LOWSHELF";
+        case EQ_LowShelf_to_HighShelf: return "LOWSHELF->HIGHSHELF";
+        case EQ_LowPeak_to_HighPeak: return "LOWPEAK->HIGHPEAK";
+        case FilterTypeCount: break;
+    }
+
+    return "LOWPASS";
+}
+
+bool ZFilterProcessor::isEqMorphType(FilterType type) noexcept
+{
+    return type >= EQ_Peak_to_LowShelf && type <= EQ_LowPeak_to_HighPeak;
+}
+
+const ZEqMorphPreset& ZFilterProcessor::getEqMorphPreset(FilterType type) noexcept
+{
+    switch (type)
+    {
+        case EQ_Peak_to_LowShelf: return kZEqMorphPresets[0];
+        case EQ_Peak_to_HighShelf: return kZEqMorphPresets[1];
+        case EQ_LowPeak_to_LowShelf: return kZEqMorphPresets[2];
+        case EQ_HighPeak_to_HighShelf: return kZEqMorphPresets[3];
+        case EQ_LowPeak_to_HighShelf: return kZEqMorphPresets[4];
+        case EQ_HighPeak_to_LowShelf: return kZEqMorphPresets[5];
+        case EQ_LowShelf_to_HighShelf: return kZEqMorphPresets[6];
+        case EQ_LowPeak_to_HighPeak: return kZEqMorphPresets[7];
+        case Lowpass:
+        case Highpass:
+        case Bandpass:
+        case Notch:
+        case FilterTypeCount:
+            break;
+    }
+
+    return kZEqMorphPresets[0];
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout ZFilterProcessor::createParameterLayout()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
@@ -24,7 +319,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ZFilterProcessor::createPara
     // Filter A
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID("filterTypeA", 2), "Filter Type A",
-        juce::StringArray{ "Lowpass", "Highpass", "Bandpass", "Notch" }, 0));
+        getFilterTypeChoiceNames(), 0));
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID("filterAEnabled", 2), "Filter A Enabled", true));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
@@ -34,7 +329,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ZFilterProcessor::createPara
     // Filter B
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID("filterTypeB", 2), "Filter Type B",
-        juce::StringArray{ "Lowpass", "Highpass", "Bandpass", "Notch" }, 2));
+        getFilterTypeChoiceNames(), 2));
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID("filterBEnabled", 2), "Filter B Enabled", false));
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
@@ -141,6 +436,8 @@ void ZFilterProcessor::prepareToPlay(double, int)
     iirSampleAL = iirSampleAR = 0.0;
     iirSampleBL = iirSampleBR = 0.0;
     morphA = morphB = 0.0;
+    eqTrimA_A = eqTrimA_B = 1.0;
+    eqTrimB_A = eqTrimB_B = 1.0;
     lfoPhaseA = 0.0;
     lfoPhaseB = 0.0;
     morphLfoPhase = 0.0;
@@ -178,8 +475,10 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         buffer.clear(i, 0, buffer.getNumSamples());
 
     // Read parameters
-    const int filterTypeA = (int)*apvts.getRawParameterValue("filterTypeA");
-    const int filterTypeB = (int)*apvts.getRawParameterValue("filterTypeB");
+    const auto filterTypeA = static_cast<FilterType>(juce::jlimit(0, (int)FilterTypeCount - 1,
+        (int)*apvts.getRawParameterValue("filterTypeA")));
+    const auto filterTypeB = static_cast<FilterType>(juce::jlimit(0, (int)FilterTypeCount - 1,
+        (int)*apvts.getRawParameterValue("filterTypeB")));
     const bool filterAOn = *apvts.getRawParameterValue("filterAEnabled") > 0.5f;
     const bool filterBOn = *apvts.getRawParameterValue("filterBEnabled") > 0.5f;
     const float polesAParam = *apvts.getRawParameterValue("polesA");
@@ -227,12 +526,34 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     overallscale *= sr;
 
     // Helper: compute biquad freq/reso and coefficients for a given filter type
-    auto computeFilterCoeffs = [&](int type, double B_val,
+    auto computeFilterCoeffs = [&](FilterType type, double B_val,
                                     double* bqA,
-                                    double& outClipFactor, bool& outUseClip)
+                                    double& outClipFactor, bool& outUseClip, double& outEqTrim)
     {
         outClipFactor = 1.0;
         outUseClip = false;
+        outEqTrim = 1.0;
+
+        auto savePrev = [](double* bq) {
+            bq[biq_aA0] = bq[biq_aB0]; bq[biq_aA1] = bq[biq_aB1];
+            bq[biq_aA2] = bq[biq_aB2]; bq[biq_bA1] = bq[biq_bB1];
+            bq[biq_bA2] = bq[biq_bB2];
+        };
+
+        if (isEqMorphType(type))
+        {
+            const auto runtime = buildEqMorphRuntime(type, B_val, sr);
+            savePrev(bqA);
+            bqA[biq_freq] = runtime.normalizedFreq;
+            bqA[biq_reso] = 1.0;
+            bqA[biq_aB0] = runtime.coeffs.a0;
+            bqA[biq_aB1] = runtime.coeffs.a1;
+            bqA[biq_aB2] = runtime.coeffs.a2;
+            bqA[biq_bB1] = runtime.coeffs.b1;
+            bqA[biq_bB2] = runtime.coeffs.b2;
+            outEqTrim = runtime.trimLinear;
+            return;
+        }
 
         switch (type)
         {
@@ -258,14 +579,19 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
                 outUseClip = true;
                 bqA[biq_reso] = 0.618;
                 break;
+            case EQ_Peak_to_LowShelf:
+            case EQ_Peak_to_HighShelf:
+            case EQ_LowPeak_to_LowShelf:
+            case EQ_HighPeak_to_HighShelf:
+            case EQ_LowPeak_to_HighShelf:
+            case EQ_HighPeak_to_LowShelf:
+            case EQ_LowShelf_to_HighShelf:
+            case EQ_LowPeak_to_HighPeak:
+            case FilterTypeCount:
+                break;
         }
 
         // Compute coefficients
-        auto savePrev = [](double* bq) {
-            bq[biq_aA0] = bq[biq_aB0]; bq[biq_aA1] = bq[biq_aB1];
-            bq[biq_aA2] = bq[biq_aB2]; bq[biq_bA1] = bq[biq_bB1];
-            bq[biq_bA2] = bq[biq_bB2];
-        };
         savePrev(bqA);
         double Kv = tan(juce::MathConstants<double>::pi * bqA[biq_freq]);
         double normv = 1.0 / (1.0 + Kv / bqA[biq_reso] + Kv * Kv);
@@ -297,20 +623,27 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         bqA[biq_bB2] = (1.0 - Kv / bqA[biq_reso] + Kv * Kv) * normv;
     };
 
+    const bool filterAIsEqMorph = isEqMorphType(filterTypeA);
+    const bool filterBIsEqMorph = isEqMorphType(filterTypeB);
+
     // Save previous biq_freq for trim smoothing
     double prevBiqFreqA = biquadA[biq_freq];
 
     // Always compute coefficients for Filter A (primary arrays)
-    double clipFactorA = 1.0; bool useClipA = false;
+    eqTrimA_A = eqTrimA_B;
+    eqTrimB_A = eqTrimB_B;
+    double clipFactorA = 1.0; bool useClipA = false; double eqTrimA = 1.0;
     computeFilterCoeffs(filterTypeA, (double)B,
         biquadA,
-        clipFactorA, useClipA);
+        clipFactorA, useClipA, eqTrimA);
+    eqTrimA_B = eqTrimA;
 
     // Always compute coefficients for Filter B (second arrays)
-    double clipFactorB = 1.0; bool useClipB = false;
+    double clipFactorB = 1.0; bool useClipB = false; double eqTrimB = 1.0;
     computeFilterCoeffs(filterTypeB, (double)B,
         biquadA2,
-        clipFactorB, useClipB);
+        clipFactorB, useClipB, eqTrimB);
+    eqTrimB_B = eqTrimB;
 
     // Smoothing
     mixA = mixB;
@@ -404,13 +737,38 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     double morphLfoPhaseInc = morphLfoFreqHz / sr;
 
     // Helper: compute per-sample coefficients for a given filter type at a given frequency
-    auto computePerSampleCoeffs = [&](int type, double modB, double* bqA_arr) {
+    auto computePerSampleCoeffs = [&](FilterType type, double modB, double* bqA_arr, double& outEqTrim) {
+        outEqTrim = 1.0;
+
+        if (isEqMorphType(type))
+        {
+            const auto runtime = buildEqMorphRuntime(type, modB, sr);
+            bqA_arr[biq_freq] = runtime.normalizedFreq;
+            bqA_arr[biq_reso] = 1.0;
+            bqA_arr[biq_a0] = runtime.coeffs.a0;
+            bqA_arr[biq_a1] = runtime.coeffs.a1;
+            bqA_arr[biq_a2] = runtime.coeffs.a2;
+            bqA_arr[biq_b1] = runtime.coeffs.b1;
+            bqA_arr[biq_b2] = runtime.coeffs.b2;
+            outEqTrim = runtime.trimLinear;
+            return;
+        }
+
         double modFreq;
         switch (type) {
             case Lowpass:  modFreq = ((pow(modB, 3) * 18930.0) / sr) + 0.00162; break;
             case Highpass: modFreq = ((pow(modB, 4) * 9500.0) / sr) + 0.00076; break;
             case Bandpass: modFreq = ((pow(modB, 4) * 14300.0) / sr) + 0.00079; break;
             case Notch:    modFreq = ((pow(modB, 3) * 4700.0) / sr) + 0.0009963; break;
+            case EQ_Peak_to_LowShelf:
+            case EQ_Peak_to_HighShelf:
+            case EQ_LowPeak_to_LowShelf:
+            case EQ_HighPeak_to_HighShelf:
+            case EQ_LowPeak_to_HighShelf:
+            case EQ_HighPeak_to_LowShelf:
+            case EQ_LowShelf_to_HighShelf:
+            case EQ_LowPeak_to_HighPeak:
+            case FilterTypeCount:
             default:       modFreq = bqA_arr[biq_freq]; break;
         }
         double Km = tan(juce::MathConstants<double>::pi * modFreq);
@@ -519,6 +877,27 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         if (useCF) { smpL /= cf; smpR /= cf; }
     };
 
+    auto processEqMorph = [&](double& smpL, double& smpR, double* bqA_arr, double trimLinear) {
+        double outL = (smpL * bqA_arr[biq_a0]) + bqA_arr[biq_sL1];
+        bqA_arr[biq_sL1] = (smpL * bqA_arr[biq_a1]) - (outL * bqA_arr[biq_b1]) + bqA_arr[biq_sL2];
+        bqA_arr[biq_sL2] = (smpL * bqA_arr[biq_a2]) - (outL * bqA_arr[biq_b2]);
+        smpL = outL;
+
+        double outR = (smpR * bqA_arr[biq_a0]) + bqA_arr[biq_sR1];
+        bqA_arr[biq_sR1] = (smpR * bqA_arr[biq_a1]) - (outR * bqA_arr[biq_b1]) + bqA_arr[biq_sR2];
+        bqA_arr[biq_sR2] = (smpR * bqA_arr[biq_a2]) - (outR * bqA_arr[biq_b2]);
+        smpR = outR;
+
+        if (trimLinear != 1.0)
+        {
+            smpL *= trimLinear;
+            smpR *= trimLinear;
+        }
+
+        if (!std::isfinite(smpL)) smpL = 0.0;
+        if (!std::isfinite(smpR)) smpR = 0.0;
+    };
+
     // Opamp stage lambda
     auto processOpamp = [&](double& smpL, double& smpR, double outTrimVal,
                             double& iirL, double& iirR,
@@ -585,6 +964,10 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         double outTrim = (outTrimA * interp) + (outTrimB * (1.0 - interp));
         double wetA_val = (polesASmooth_A * interp) + (polesASmooth_B * (1.0 - interp));
         double wetB_val = (polesBSmooth_A * interp) + (polesBSmooth_B * (1.0 - interp));
+        if (filterAIsEqMorph) wetA_val = 0.25;
+        if (filterBIsEqMorph) wetB_val = 0.25;
+        double eqTrimA_val = (eqTrimA_A * interp) + (eqTrimA_B * (1.0 - interp));
+        double eqTrimB_val = (eqTrimB_A * interp) + (eqTrimB_B * (1.0 - interp));
         double morphAmount = (morphA * interp) + (morphB * (1.0 - interp));
 
         double smoothedB = freqSmoothEnabled
@@ -665,7 +1048,7 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         {
             double modulatedBA = (double)B + lfoAVal * (double)lfoADepth * 0.5;
             modulatedBA = juce::jlimit(0.0, 1.0, modulatedBA);
-            computePerSampleCoeffs(filterTypeA, modulatedBA, biquadA);
+            computePerSampleCoeffs(filterTypeA, modulatedBA, biquadA, eqTrimA_val);
             if (!morphCoefficientBlend) {
                 for (int x = 0; x < 7; x++) { biquadD[x] = biquadC[x] = biquadB[x] = biquadA[x]; }
             }
@@ -673,7 +1056,7 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         else if (freqSmoothEnabled)
         {
             // Frequency smoothing: per-sample coefficient recomputation
-            computePerSampleCoeffs(filterTypeA, smoothedB, biquadA);
+            computePerSampleCoeffs(filterTypeA, smoothedB, biquadA, eqTrimA_val);
             if (!morphCoefficientBlend) {
                 for (int x = 0; x < 7; x++) { biquadD[x] = biquadC[x] = biquadB[x] = biquadA[x]; }
             }
@@ -690,7 +1073,7 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         {
             double modulatedBB = (double)B + lfoBVal * (double)lfoBActualDepth * 0.5;
             modulatedBB = juce::jlimit(0.0, 1.0, modulatedBB);
-            computePerSampleCoeffs(filterTypeB, modulatedBB, biquadA2);
+            computePerSampleCoeffs(filterTypeB, modulatedBB, biquadA2, eqTrimB_val);
             if (!morphCoefficientBlend) {
                 for (int x = 0; x < 7; x++) { biquadD2[x] = biquadC2[x] = biquadB2[x] = biquadA2[x]; }
             }
@@ -698,7 +1081,7 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         else if (freqSmoothEnabled)
         {
             // Frequency smoothing: per-sample coefficient recomputation
-            computePerSampleCoeffs(filterTypeB, smoothedB, biquadA2);
+            computePerSampleCoeffs(filterTypeB, smoothedB, biquadA2, eqTrimB_val);
             if (!morphCoefficientBlend) {
                 for (int x = 0; x < 7; x++) { biquadD2[x] = biquadC2[x] = biquadB2[x] = biquadA2[x]; }
             }
@@ -718,8 +1101,9 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         if (morphCoefficientBlend && modulatedMorph > 0.0)
         {
             double m = modulatedMorph;
+            const bool eqMorphInBlend = filterAIsEqMorph || filterBIsEqMorph;
 
-            if (morphSmooth2)
+            if (morphSmooth2 && !eqMorphInBlend)
             {
                 // === SMOOTH2: Parameter-space interpolation ===
                 // Blend pre-computed frequencies and resonances from each filter's biquad arrays
@@ -759,7 +1143,7 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
                 biquadA[biq_b1] = blend_b1;
                 biquadA[biq_b2] = blend_b2;
             }
-            else if (morphSmooth3)
+            else if (morphSmooth3 && !eqMorphInBlend)
             {
                 // === SMOOTH3: ARMAdillo log-domain interpolation ===
                 // Transform feedback coefficients (Rossum transform)
@@ -811,9 +1195,14 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             double morphedPoles = wetA_val * (1.0 - m) + wetB_val * m;
             double blendClip = smoothedClipA * (1.0 - m) + smoothedClipB * m;
             bool blendUseClip = useClipA || useClipB;
+            double blendEqTrim = (eqTrimA_val * (1.0 - m)) + (eqTrimB_val * m);
 
             processStandard(inputSampleL, inputSampleR, drySampleL, drySampleR,
                 biquadA, biquadB, biquadC, biquadD, blendClip, blendUseClip, morphedPoles);
+            if (blendEqTrim != 1.0) {
+                inputSampleL *= blendEqTrim;
+                inputSampleR *= blendEqTrim;
+            }
         }
         else
         {
@@ -833,12 +1222,20 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
                     double dryBL = outBL, dryBR = outBR;
 
                     // Process Filter A
-                    processStandard(outAL, outAR, dryAL, dryAR,
-                        biquadA, biquadB, biquadC, biquadD, smoothedClipA, useClipA, wetA_val);
+                    if (filterAIsEqMorph) {
+                        processEqMorph(outAL, outAR, biquadA, eqTrimA_val);
+                    } else {
+                        processStandard(outAL, outAR, dryAL, dryAR,
+                            biquadA, biquadB, biquadC, biquadD, smoothedClipA, useClipA, wetA_val);
+                    }
 
                     // Process Filter B
-                    processStandard(outBL, outBR, dryBL, dryBR,
-                        biquadA2, biquadB2, biquadC2, biquadD2, smoothedClipB, useClipB, wetB_val);
+                    if (filterBIsEqMorph) {
+                        processEqMorph(outBL, outBR, biquadA2, eqTrimB_val);
+                    } else {
+                        processStandard(outBL, outBR, dryBL, dryBR,
+                            biquadA2, biquadB2, biquadC2, biquadD2, smoothedClipB, useClipB, wetB_val);
+                    }
 
                     // Average
                     inputSampleL = (outAL + outBL) * 0.5;
@@ -850,26 +1247,42 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
                     double dryL = inputSampleL, dryR = inputSampleR;
 
                     // Filter A
-                    processStandard(inputSampleL, inputSampleR, dryL, dryR,
-                        biquadA, biquadB, biquadC, biquadD, smoothedClipA, useClipA, wetA_val);
+                    if (filterAIsEqMorph) {
+                        processEqMorph(inputSampleL, inputSampleR, biquadA, eqTrimA_val);
+                    } else {
+                        processStandard(inputSampleL, inputSampleR, dryL, dryR,
+                            biquadA, biquadB, biquadC, biquadD, smoothedClipA, useClipA, wetA_val);
+                    }
 
                     // Filter B (processes output of A)
                     dryL = inputSampleL; dryR = inputSampleR;
-                    processStandard(inputSampleL, inputSampleR, dryL, dryR,
-                        biquadA2, biquadB2, biquadC2, biquadD2, smoothedClipB, useClipB, wetB_val);
+                    if (filterBIsEqMorph) {
+                        processEqMorph(inputSampleL, inputSampleR, biquadA2, eqTrimB_val);
+                    } else {
+                        processStandard(inputSampleL, inputSampleR, dryL, dryR,
+                            biquadA2, biquadB2, biquadC2, biquadD2, smoothedClipB, useClipB, wetB_val);
+                    }
                 }
             }
             else if (aOn)
             {
                 // Only Filter A
-                processStandard(inputSampleL, inputSampleR, drySampleL, drySampleR,
-                    biquadA, biquadB, biquadC, biquadD, smoothedClipA, useClipA, wetA_val);
+                if (filterAIsEqMorph) {
+                    processEqMorph(inputSampleL, inputSampleR, biquadA, eqTrimA_val);
+                } else {
+                    processStandard(inputSampleL, inputSampleR, drySampleL, drySampleR,
+                        biquadA, biquadB, biquadC, biquadD, smoothedClipA, useClipA, wetA_val);
+                }
             }
             else if (bOn)
             {
                 // Only Filter B
-                processStandard(inputSampleL, inputSampleR, drySampleL, drySampleR,
-                    biquadA2, biquadB2, biquadC2, biquadD2, smoothedClipB, useClipB, wetB_val);
+                if (filterBIsEqMorph) {
+                    processEqMorph(inputSampleL, inputSampleR, biquadA2, eqTrimB_val);
+                } else {
+                    processStandard(inputSampleL, inputSampleR, drySampleL, drySampleR,
+                        biquadA2, biquadB2, biquadC2, biquadD2, smoothedClipB, useClipB, wetB_val);
+                }
             }
             // else: neither filter on — signal passes through unfiltered
         }

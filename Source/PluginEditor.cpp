@@ -307,12 +307,20 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
     addBtn(filterAEnableBtn); addLED(filterAEnableLED);
     addBtn(lpABtn); addBtn(hpABtn); addBtn(bpABtn); addBtn(ntABtn);
     addLED(lpALED); addLED(hpALED); addLED(bpALED); addLED(ntALED);
+    addBtn(eqA1Btn); addBtn(eqA2Btn); addBtn(eqA3Btn); addBtn(eqA4Btn);
+    addBtn(eqA5Btn); addBtn(eqA6Btn); addBtn(eqA7Btn); addBtn(eqA8Btn);
+    addLED(eqA1LED); addLED(eqA2LED); addLED(eqA3LED); addLED(eqA4LED);
+    addLED(eqA5LED); addLED(eqA6LED); addLED(eqA7LED); addLED(eqA8LED);
     addKnob(polesAKnob);
 
     // Filter B row
     addBtn(filterBEnableBtn); addLED(filterBEnableLED);
     addBtn(lpBBtn); addBtn(hpBBtn); addBtn(bpBBtn); addBtn(ntBBtn);
     addLED(lpBLED); addLED(hpBLED); addLED(bpBLED); addLED(ntBLED);
+    addBtn(eqB1Btn); addBtn(eqB2Btn); addBtn(eqB3Btn); addBtn(eqB4Btn);
+    addBtn(eqB5Btn); addBtn(eqB6Btn); addBtn(eqB7Btn); addBtn(eqB8Btn);
+    addLED(eqB1LED); addLED(eqB2LED); addLED(eqB3LED); addLED(eqB4LED);
+    addLED(eqB5LED); addLED(eqB6LED); addLED(eqB7LED); addLED(eqB8LED);
     addKnob(polesBKnob);
 
     // Routing
@@ -386,22 +394,46 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
     };
 
     // Filter A type quick-set buttons
-    auto setFilterA = [this](int index) {
-        processorRef.apvts.getParameter("filterTypeA")->setValueNotifyingHost((float)index / 3.0f);
+    auto setChoiceIndex = [this](const juce::String& paramId, int index) {
+        if (auto* choice = dynamic_cast<juce::AudioParameterChoice*>(processorRef.apvts.getParameter(paramId)))
+        {
+            const int maxIndex = juce::jmax(1, choice->choices.size() - 1);
+            choice->setValueNotifyingHost((float)index / (float)maxIndex);
+        }
+    };
+
+    auto setFilterA = [setChoiceIndex](int index) {
+        setChoiceIndex("filterTypeA", index);
     };
     lpABtn.onClick = [setFilterA]() { setFilterA(0); };
     hpABtn.onClick = [setFilterA]() { setFilterA(1); };
     bpABtn.onClick = [setFilterA]() { setFilterA(2); };
     ntABtn.onClick = [setFilterA]() { setFilterA(3); };
+    eqA1Btn.onClick = [setFilterA]() { setFilterA(ZFilterProcessor::EQ_Peak_to_LowShelf); };
+    eqA2Btn.onClick = [setFilterA]() { setFilterA(ZFilterProcessor::EQ_Peak_to_HighShelf); };
+    eqA3Btn.onClick = [setFilterA]() { setFilterA(ZFilterProcessor::EQ_LowPeak_to_LowShelf); };
+    eqA4Btn.onClick = [setFilterA]() { setFilterA(ZFilterProcessor::EQ_HighPeak_to_HighShelf); };
+    eqA5Btn.onClick = [setFilterA]() { setFilterA(ZFilterProcessor::EQ_LowPeak_to_HighShelf); };
+    eqA6Btn.onClick = [setFilterA]() { setFilterA(ZFilterProcessor::EQ_HighPeak_to_LowShelf); };
+    eqA7Btn.onClick = [setFilterA]() { setFilterA(ZFilterProcessor::EQ_LowShelf_to_HighShelf); };
+    eqA8Btn.onClick = [setFilterA]() { setFilterA(ZFilterProcessor::EQ_LowPeak_to_HighPeak); };
 
     // Filter B type quick-set buttons
-    auto setFilterB = [this](int index) {
-        processorRef.apvts.getParameter("filterTypeB")->setValueNotifyingHost((float)index / 3.0f);
+    auto setFilterB = [setChoiceIndex](int index) {
+        setChoiceIndex("filterTypeB", index);
     };
     lpBBtn.onClick = [setFilterB]() { setFilterB(0); };
     hpBBtn.onClick = [setFilterB]() { setFilterB(1); };
     bpBBtn.onClick = [setFilterB]() { setFilterB(2); };
     ntBBtn.onClick = [setFilterB]() { setFilterB(3); };
+    eqB1Btn.onClick = [setFilterB]() { setFilterB(ZFilterProcessor::EQ_Peak_to_LowShelf); };
+    eqB2Btn.onClick = [setFilterB]() { setFilterB(ZFilterProcessor::EQ_Peak_to_HighShelf); };
+    eqB3Btn.onClick = [setFilterB]() { setFilterB(ZFilterProcessor::EQ_LowPeak_to_LowShelf); };
+    eqB4Btn.onClick = [setFilterB]() { setFilterB(ZFilterProcessor::EQ_HighPeak_to_HighShelf); };
+    eqB5Btn.onClick = [setFilterB]() { setFilterB(ZFilterProcessor::EQ_LowPeak_to_HighShelf); };
+    eqB6Btn.onClick = [setFilterB]() { setFilterB(ZFilterProcessor::EQ_HighPeak_to_LowShelf); };
+    eqB7Btn.onClick = [setFilterB]() { setFilterB(ZFilterProcessor::EQ_LowShelf_to_HighShelf); };
+    eqB8Btn.onClick = [setFilterB]() { setFilterB(ZFilterProcessor::EQ_LowPeak_to_HighPeak); };
 
     // === Parameter attachments ===
     frequencyAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
@@ -448,8 +480,12 @@ void ZFilterEditor::timerCallback()
 void ZFilterEditor::updateDisplay()
 {
     // Read params
-    int filterTypeA = (int)*processorRef.apvts.getRawParameterValue("filterTypeA");
-    int filterTypeB = (int)*processorRef.apvts.getRawParameterValue("filterTypeB");
+    auto filterTypeA = static_cast<ZFilterProcessor::FilterType>(
+        juce::jlimit(0, (int)ZFilterProcessor::FilterTypeCount - 1,
+            (int)*processorRef.apvts.getRawParameterValue("filterTypeA")));
+    auto filterTypeB = static_cast<ZFilterProcessor::FilterType>(
+        juce::jlimit(0, (int)ZFilterProcessor::FilterTypeCount - 1,
+            (int)*processorRef.apvts.getRawParameterValue("filterTypeB")));
     bool filterAOn = *processorRef.apvts.getRawParameterValue("filterAEnabled") > 0.5f;
     bool filterBOn = *processorRef.apvts.getRawParameterValue("filterBEnabled") > 0.5f;
     bool morphOn = *processorRef.apvts.getRawParameterValue("morphEnabled") > 0.5f;
@@ -494,11 +530,8 @@ void ZFilterEditor::updateDisplay()
         }
     };
 
-    const char* typeShort[] = { "LP", "HP", "BP", "NT" };
-    const char* typeNames[] = { "LOWPASS", "HIGHPASS", "BANDPASS", "NOTCH" };
-
-    juce::String tA = typeShort[juce::jlimit(0, 3, filterTypeA)];
-    juce::String tB = typeShort[juce::jlimit(0, 3, filterTypeB)];
+    juce::String tA = ZFilterProcessor::getFilterTypeShortName(filterTypeA);
+    juce::String tB = ZFilterProcessor::getFilterTypeShortName(filterTypeB);
 
     juce::String row0, row1, row2, row3;
 
@@ -508,9 +541,9 @@ void ZFilterEditor::updateDisplay()
     } else if (filterAOn && filterBOn) {
         row0 = "Z-FILTER v2 " + tA + (parallel ? "||" : "->") + tB;
     } else if (filterAOn) {
-        row0 = "Z-FILTER v2 A:" + juce::String(typeNames[juce::jlimit(0, 3, filterTypeA)]);
+        row0 = "Z-FILTER v2 A:" + juce::String(ZFilterProcessor::getFilterTypeDisplayName(filterTypeA));
     } else if (filterBOn) {
-        row0 = "Z-FILTER v2 B:" + juce::String(typeNames[juce::jlimit(0, 3, filterTypeB)]);
+        row0 = "Z-FILTER v2 B:" + juce::String(ZFilterProcessor::getFilterTypeDisplayName(filterTypeB));
     } else {
         row0 = "Z-FILTER v2 [NO FILTER]";
     }
@@ -553,17 +586,33 @@ void ZFilterEditor::updateDisplay()
     lcd.setText(3, row3);
 
     // LEDs - Filter A type
-    lpALED.setActive(filterTypeA == 0);
-    hpALED.setActive(filterTypeA == 1);
-    bpALED.setActive(filterTypeA == 2);
-    ntALED.setActive(filterTypeA == 3);
+    lpALED.setActive(filterTypeA == ZFilterProcessor::Lowpass);
+    hpALED.setActive(filterTypeA == ZFilterProcessor::Highpass);
+    bpALED.setActive(filterTypeA == ZFilterProcessor::Bandpass);
+    ntALED.setActive(filterTypeA == ZFilterProcessor::Notch);
+    eqA1LED.setActive(filterTypeA == ZFilterProcessor::EQ_Peak_to_LowShelf);
+    eqA2LED.setActive(filterTypeA == ZFilterProcessor::EQ_Peak_to_HighShelf);
+    eqA3LED.setActive(filterTypeA == ZFilterProcessor::EQ_LowPeak_to_LowShelf);
+    eqA4LED.setActive(filterTypeA == ZFilterProcessor::EQ_HighPeak_to_HighShelf);
+    eqA5LED.setActive(filterTypeA == ZFilterProcessor::EQ_LowPeak_to_HighShelf);
+    eqA6LED.setActive(filterTypeA == ZFilterProcessor::EQ_HighPeak_to_LowShelf);
+    eqA7LED.setActive(filterTypeA == ZFilterProcessor::EQ_LowShelf_to_HighShelf);
+    eqA8LED.setActive(filterTypeA == ZFilterProcessor::EQ_LowPeak_to_HighPeak);
     filterAEnableLED.setActive(filterAOn);
 
     // LEDs - Filter B type
-    lpBLED.setActive(filterTypeB == 0);
-    hpBLED.setActive(filterTypeB == 1);
-    bpBLED.setActive(filterTypeB == 2);
-    ntBLED.setActive(filterTypeB == 3);
+    lpBLED.setActive(filterTypeB == ZFilterProcessor::Lowpass);
+    hpBLED.setActive(filterTypeB == ZFilterProcessor::Highpass);
+    bpBLED.setActive(filterTypeB == ZFilterProcessor::Bandpass);
+    ntBLED.setActive(filterTypeB == ZFilterProcessor::Notch);
+    eqB1LED.setActive(filterTypeB == ZFilterProcessor::EQ_Peak_to_LowShelf);
+    eqB2LED.setActive(filterTypeB == ZFilterProcessor::EQ_Peak_to_HighShelf);
+    eqB3LED.setActive(filterTypeB == ZFilterProcessor::EQ_LowPeak_to_LowShelf);
+    eqB4LED.setActive(filterTypeB == ZFilterProcessor::EQ_HighPeak_to_HighShelf);
+    eqB5LED.setActive(filterTypeB == ZFilterProcessor::EQ_LowPeak_to_HighShelf);
+    eqB6LED.setActive(filterTypeB == ZFilterProcessor::EQ_HighPeak_to_LowShelf);
+    eqB7LED.setActive(filterTypeB == ZFilterProcessor::EQ_LowShelf_to_HighShelf);
+    eqB8LED.setActive(filterTypeB == ZFilterProcessor::EQ_LowPeak_to_HighPeak);
     filterBEnableLED.setActive(filterBOn);
 
     // LEDs - routing, LFO, morph, master
@@ -624,6 +673,29 @@ void ZFilterEditor::paint(juce::Graphics& g)
     // Routing label (moved to Filter A row, dynamic SER/PAR)
     bool parallel = *processorRef.apvts.getRawParameterValue("routingMode") > 0.5f;
     g.drawText(parallel ? "PAR" : "SER", 405, rowALblY, 36, 12, juce::Justification::centred);
+
+    // EQ Morph banks (reuse former RG area)
+    g.setFont(juce::Font(9.0f, juce::Font::bold));
+    g.drawText("A EQ", 423, 242, 76, 10, juce::Justification::centred);
+    g.drawText("B EQ", 423, 312, 76, 10, juce::Justification::centred);
+    g.setFont(juce::Font(7.0f));
+    g.drawText("P-LS", 426, 248, 16, 8, juce::Justification::centred);
+    g.drawText("P-HS", 444, 248, 16, 8, juce::Justification::centred);
+    g.drawText("LP-LS", 462, 248, 16, 8, juce::Justification::centred);
+    g.drawText("HP-HS", 480, 248, 16, 8, juce::Justification::centred);
+    g.drawText("LP-HS", 426, 298, 16, 8, juce::Justification::centred);
+    g.drawText("HP-LS", 444, 298, 16, 8, juce::Justification::centred);
+    g.drawText("LS-HS", 462, 298, 16, 8, juce::Justification::centred);
+    g.drawText("LP-HP", 480, 298, 16, 8, juce::Justification::centred);
+    g.drawText("P-LS", 426, 318, 16, 8, juce::Justification::centred);
+    g.drawText("P-HS", 444, 318, 16, 8, juce::Justification::centred);
+    g.drawText("LP-LS", 462, 318, 16, 8, juce::Justification::centred);
+    g.drawText("HP-HS", 480, 318, 16, 8, juce::Justification::centred);
+    g.drawText("LP-HS", 426, 368, 16, 8, juce::Justification::centred);
+    g.drawText("HP-LS", 444, 368, 16, 8, juce::Justification::centred);
+    g.drawText("LS-HS", 462, 368, 16, 8, juce::Justification::centred);
+    g.drawText("LP-HP", 480, 368, 16, 8, juce::Justification::centred);
+    g.setFont(juce::Font(10.0f));
 
     // Filter B row labels (+40px shift right)
     g.drawText("On",    55, rowBLblY, 36, 12, juce::Justification::centred);
@@ -689,6 +761,12 @@ void ZFilterEditor::resized()
     const int rowBLedY = 334;   // Row B: LED Y (bottom at 344, 2px to btn at 346)
     const int bW = 36, bH = 22;   // Button size
     const int kS = 34;             // Knob size
+    const int eqBW = 16, eqBH = 16;
+    const int eqStep = 18;
+    const int eqX0 = 426;
+    const int eqA1Y = 258, eqA2Y = 278;
+    const int eqB1Y = 328, eqB2Y = 348;
+    const int eqLedOffset = 5;
 
     // === [FILTERS] section (x: 10-510) ===
     // Filter A row (+40px shift right)
@@ -702,6 +780,14 @@ void ZFilterEditor::resized()
     // Routing button at end of Filter A row
     routingBtn.setBounds(405, rowABtnY, bW, bH);
     routingLED.setBounds(418, rowALedY, 10, 10);
+    eqA1Btn.setBounds(eqX0 + (0 * eqStep), eqA1Y, eqBW, eqBH); eqA1LED.setBounds(eqX0 + (0 * eqStep) + eqLedOffset, eqA1Y - 8, 6, 6);
+    eqA2Btn.setBounds(eqX0 + (1 * eqStep), eqA1Y, eqBW, eqBH); eqA2LED.setBounds(eqX0 + (1 * eqStep) + eqLedOffset, eqA1Y - 8, 6, 6);
+    eqA3Btn.setBounds(eqX0 + (2 * eqStep), eqA1Y, eqBW, eqBH); eqA3LED.setBounds(eqX0 + (2 * eqStep) + eqLedOffset, eqA1Y - 8, 6, 6);
+    eqA4Btn.setBounds(eqX0 + (3 * eqStep), eqA1Y, eqBW, eqBH); eqA4LED.setBounds(eqX0 + (3 * eqStep) + eqLedOffset, eqA1Y - 8, 6, 6);
+    eqA5Btn.setBounds(eqX0 + (0 * eqStep), eqA2Y, eqBW, eqBH); eqA5LED.setBounds(eqX0 + (0 * eqStep) + eqLedOffset, eqA2Y - 8, 6, 6);
+    eqA6Btn.setBounds(eqX0 + (1 * eqStep), eqA2Y, eqBW, eqBH); eqA6LED.setBounds(eqX0 + (1 * eqStep) + eqLedOffset, eqA2Y - 8, 6, 6);
+    eqA7Btn.setBounds(eqX0 + (2 * eqStep), eqA2Y, eqBW, eqBH); eqA7LED.setBounds(eqX0 + (2 * eqStep) + eqLedOffset, eqA2Y - 8, 6, 6);
+    eqA8Btn.setBounds(eqX0 + (3 * eqStep), eqA2Y, eqBW, eqBH); eqA8LED.setBounds(eqX0 + (3 * eqStep) + eqLedOffset, eqA2Y - 8, 6, 6);
 
     // Filter B row (+40px shift right)
     filterBEnableBtn.setBounds(55, rowBBtnY, bW, bH);
@@ -711,6 +797,14 @@ void ZFilterEditor::resized()
     bpBBtn.setBounds(200, rowBBtnY, bW, bH);  bpBLED.setBounds(213, rowBLedY, 10, 10);
     ntBBtn.setBounds(250, rowBBtnY, bW, bH);  ntBLED.setBounds(263, rowBLedY, 10, 10);
     polesBKnob.setBounds(358, rowBKnobY, kS, kS);
+    eqB1Btn.setBounds(eqX0 + (0 * eqStep), eqB1Y, eqBW, eqBH); eqB1LED.setBounds(eqX0 + (0 * eqStep) + eqLedOffset, eqB1Y - 8, 6, 6);
+    eqB2Btn.setBounds(eqX0 + (1 * eqStep), eqB1Y, eqBW, eqBH); eqB2LED.setBounds(eqX0 + (1 * eqStep) + eqLedOffset, eqB1Y - 8, 6, 6);
+    eqB3Btn.setBounds(eqX0 + (2 * eqStep), eqB1Y, eqBW, eqBH); eqB3LED.setBounds(eqX0 + (2 * eqStep) + eqLedOffset, eqB1Y - 8, 6, 6);
+    eqB4Btn.setBounds(eqX0 + (3 * eqStep), eqB1Y, eqBW, eqBH); eqB4LED.setBounds(eqX0 + (3 * eqStep) + eqLedOffset, eqB1Y - 8, 6, 6);
+    eqB5Btn.setBounds(eqX0 + (0 * eqStep), eqB2Y, eqBW, eqBH); eqB5LED.setBounds(eqX0 + (0 * eqStep) + eqLedOffset, eqB2Y - 8, 6, 6);
+    eqB6Btn.setBounds(eqX0 + (1 * eqStep), eqB2Y, eqBW, eqBH); eqB6LED.setBounds(eqX0 + (1 * eqStep) + eqLedOffset, eqB2Y - 8, 6, 6);
+    eqB7Btn.setBounds(eqX0 + (2 * eqStep), eqB2Y, eqBW, eqBH); eqB7LED.setBounds(eqX0 + (2 * eqStep) + eqLedOffset, eqB2Y - 8, 6, 6);
+    eqB8Btn.setBounds(eqX0 + (3 * eqStep), eqB2Y, eqBW, eqBH); eqB8LED.setBounds(eqX0 + (3 * eqStep) + eqLedOffset, eqB2Y - 8, 6, 6);
 
     // === [LFO] section (shifted left ~30px) ===
     // LFO A row

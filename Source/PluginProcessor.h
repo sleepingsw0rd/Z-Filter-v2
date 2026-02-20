@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include "EQMorph/ZFilter_EQMorphPresetTable.h"
 
 //==============================================================================
 // Z-Filter: Combined Airwindows filter plugin
@@ -50,7 +51,28 @@ public:
     //==============================================================================
     juce::AudioProcessorValueTreeState apvts;
 
-    enum FilterType { Lowpass = 0, Highpass, Bandpass, Notch };
+    enum FilterType
+    {
+        Lowpass = 0,
+        Highpass,
+        Bandpass,
+        Notch,
+        EQ_Peak_to_LowShelf,
+        EQ_Peak_to_HighShelf,
+        EQ_LowPeak_to_LowShelf,
+        EQ_HighPeak_to_HighShelf,
+        EQ_LowPeak_to_HighShelf,
+        EQ_HighPeak_to_LowShelf,
+        EQ_LowShelf_to_HighShelf,
+        EQ_LowPeak_to_HighPeak,
+        FilterTypeCount
+    };
+
+    static juce::StringArray getFilterTypeChoiceNames();
+    static const char* getFilterTypeShortName(FilterType type) noexcept;
+    static const char* getFilterTypeDisplayName(FilterType type) noexcept;
+    static bool isEqMorphType(FilterType type) noexcept;
+    static const ZEqMorphPreset& getEqMorphPreset(FilterType type) noexcept;
 
 private:
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
@@ -103,6 +125,10 @@ private:
 
     // Morph smoothing state
     double morphA = 0.0, morphB = 0.0;
+
+    // EQ morph trim smoothing state
+    double eqTrimA_A = 1.0, eqTrimA_B = 1.0;
+    double eqTrimB_A = 1.0, eqTrimB_B = 1.0;
 
     // LFO state
     double lfoPhaseA = 0.0;

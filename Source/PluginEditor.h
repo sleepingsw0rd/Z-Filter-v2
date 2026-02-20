@@ -305,6 +305,8 @@ private:
     LEDComponent filterAEnableLED;
     RoundButtonComponent lpABtn, hpABtn, bpABtn, ntABtn;
     LEDComponent lpALED, hpALED, bpALED, ntALED;
+    RoundButtonComponent eqA1Btn, eqA2Btn, eqA3Btn, eqA4Btn, eqA5Btn, eqA6Btn, eqA7Btn, eqA8Btn;
+    LEDComponent eqA1LED, eqA2LED, eqA3LED, eqA4LED, eqA5LED, eqA6LED, eqA7LED, eqA8LED;
     KnobComponent polesAKnob { KnobComponent::Small };
 
     // Filter B row
@@ -312,6 +314,8 @@ private:
     LEDComponent filterBEnableLED;
     RoundButtonComponent lpBBtn, hpBBtn, bpBBtn, ntBBtn;
     LEDComponent lpBLED, hpBLED, bpBLED, ntBLED;
+    RoundButtonComponent eqB1Btn, eqB2Btn, eqB3Btn, eqB4Btn, eqB5Btn, eqB6Btn, eqB7Btn, eqB8Btn;
+    LEDComponent eqB1LED, eqB2LED, eqB3LED, eqB4LED, eqB5LED, eqB6LED, eqB7LED, eqB8LED;
     KnobComponent polesBKnob { KnobComponent::Small };
 
     // Routing
