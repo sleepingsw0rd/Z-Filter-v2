@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "Shared/VersionedState.h"
 
 //==============================================================================
 // Z-Filter: Combined Airwindows filter plugin
@@ -1327,17 +1328,12 @@ juce::AudioProcessorEditor* ZFilterProcessor::createEditor()
 //==============================================================================
 void ZFilterProcessor::getStateInformation(juce::MemoryBlock& destData)
 {
-    auto state = apvts.copyState();
-    std::unique_ptr<juce::XmlElement> xml(state.createXml());
-    copyXmlToBinary(*xml, destData);
+    zfilter::writeVersionedState(*this, apvts, destData);
 }
 
 void ZFilterProcessor::setStateInformation(const void* data, int sizeInBytes)
 {
-    std::unique_ptr<juce::XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
-    if (xmlState != nullptr)
-        if (xmlState->hasTagName(apvts.state.getType()))
-            apvts.replaceState(juce::ValueTree::fromXml(*xmlState));
+    zfilter::readVersionedState(*this, apvts, data, sizeInBytes);
 }
 
 //==============================================================================

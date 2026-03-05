@@ -1,0 +1,65 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Resolve version info
+        id: version
+        shell: pwsh
+        run: |
+          $version = ./scripts/Get-Version.ps1
+          $tag = "${{ github.ref_name }}"
+          if ($tag -ne "v$version") {
+            throw "Tag $tag does not match VERSION $version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Configure
+        shell: pwsh
+        run: cmake -B build -S .
+
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --config Release -- /m:1
+
+      - name: Verify embedded metadata
+        shell: pwsh
+        run: ./scripts/Assert-ReleaseMetadata.ps1 -BuildDir build -Version ${{ steps.version.outputs.version }}
+
+      - name: Package release artifacts
+        shell: pwsh
+        run: ./scripts/Package-VST3Artifacts.ps1 -BuildDir build -OutputDir dist -Version ${{ steps.version.outputs.version }}
+
+      - name: Generate checksums
+        shell: pwsh
+        run: |
+          $lines = Get-ChildItem dist/*.zip | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)"
+          }
+          Set-Content dist/SHA256SUMS.txt $lines
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt

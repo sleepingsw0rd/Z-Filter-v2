@@ -1,9 +1,13 @@
 build/
+build-*/
 cmake-build-*/
 .vs/
 .vscode/
 .claude/
 *.user
 out/
+dist/
+dist-*/
+Releases/
 CMakeSettings.json
 nul

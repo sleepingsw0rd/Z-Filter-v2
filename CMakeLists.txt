@@ -1,11 +1,17 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(ZFilter VERSION 2.0.0 LANGUAGES CXX)
+include(cmake/ZFilterVersion.cmake)
+zfilter_read_version("${CMAKE_CURRENT_SOURCE_DIR}/VERSION" ZFILTER_VERSION)
+
+project(ZFilterV2 VERSION ${ZFILTER_VERSION} LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# Fetch JUCE
+option(ZFILTER_BUILD_MAIN "Build Z-Filter2" ON)
+option(ZFILTER_BUILD_MINI "Build Z-FilterMini2" ON)
+option(ZFILTER_BUILD_XL "Build Z-FilterXL2" ON)
+
 include(FetchContent)
 FetchContent_Declare(
     JUCE
@@ -15,48 +21,53 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(JUCE)
 
-# Define the plugin target
-juce_add_plugin(ZFilter
-    COMPANY_NAME           "SleepingSword"
-    IS_SYNTH               FALSE
-    NEEDS_MIDI_INPUT        FALSE
-    NEEDS_MIDI_OUTPUT       FALSE
-    IS_MIDI_EFFECT          FALSE
-    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
-    COPY_PLUGIN_AFTER_BUILD FALSE
-    PLUGIN_MANUFACTURER_CODE ZFlt
-    PLUGIN_CODE              ZFl2
-    FORMATS                  VST3 Standalone
-    PRODUCT_NAME             "Z-FilterXL"
-)
+include(cmake/ZFilterTargets.cmake)
 
-juce_add_binary_data(ZFilterData
-    SOURCES
-        GUI/GUI-WithLogo1200.png
-        GUI/GUI-WithLogo1200-BigUI.png
-)
+if(ZFILTER_BUILD_MAIN)
+    juce_add_binary_data(ZFilter2Assets
+        SOURCES
+            GUI/GUI-WithLogo1200.png
+    )
 
-target_sources(ZFilter
-    PRIVATE
-        Source/PluginProcessor.cpp
-        Source/PluginEditor.cpp
-)
+    zfilter_add_variant_plugin(
+        TARGET_NAME       ZFilter2
+        PRODUCT_NAME      "Z-Filter2"
+        PLUGIN_CODE       ZF21
+        VARIANT_DEFINE    ZFILTER_VARIANT_MAIN
+        SOURCE_DIR        "${CMAKE_CURRENT_SOURCE_DIR}/Source/Variants/Main"
+        BINARY_DATA_TARGET ZFilter2Assets
+    )
+endif()
 
-target_compile_definitions(ZFilter
-    PUBLIC
-        JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
-        JUCE_VST3_CAN_REPLACE_VST2=0
-        JUCE_DISPLAY_SPLASH_SCREEN=0
-)
+if(ZFILTER_BUILD_MINI)
+    juce_add_binary_data(ZFilterMini2Assets
+        SOURCES
+            GUI/GUI-mini-Logo.png
+    )
 
-target_link_libraries(ZFilter
-    PRIVATE
-        ZFilterData
-        juce::juce_audio_utils
-        juce::juce_dsp
-    PUBLIC
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_lto_flags
-        juce::juce_recommended_warning_flags
-)
+    zfilter_add_variant_plugin(
+        TARGET_NAME        ZFilterMini2
+        PRODUCT_NAME       "Z-FilterMini2"
+        PLUGIN_CODE        ZF2M
+        VARIANT_DEFINE     ZFILTER_VARIANT_MINI
+        SOURCE_DIR         "${CMAKE_CURRENT_SOURCE_DIR}/Source/Variants/Mini"
+        BINARY_DATA_TARGET ZFilterMini2Assets
+    )
+endif()
+
+if(ZFILTER_BUILD_XL)
+    juce_add_binary_data(ZFilterXL2Assets
+        SOURCES
+            GUI/GUI-WithLogo1200-BigUI.png
+    )
+
+    zfilter_add_variant_plugin(
+        TARGET_NAME        ZFilterXL2
+        PRODUCT_NAME       "Z-FilterXL2"
+        PLUGIN_CODE        ZF2X
+        VARIANT_DEFINE     ZFILTER_VARIANT_XL
+        SOURCE_DIR         "${CMAKE_CURRENT_SOURCE_DIR}/Source/Variants/XL"
+        BINARY_DATA_TARGET ZFilterXL2Assets
+        SOURCES            "${CMAKE_CURRENT_SOURCE_DIR}/Source/EQMorph/ZFilter_EQMorphPresetTable.h"
+    )
+endif()

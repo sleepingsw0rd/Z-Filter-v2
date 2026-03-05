@@ -1,0 +1,57 @@
+function(zfilter_add_variant_plugin)
+    set(options)
+    set(one_value_args TARGET_NAME PRODUCT_NAME PLUGIN_CODE VARIANT_DEFINE SOURCE_DIR BINARY_DATA_TARGET)
+    set(multi_value_args SOURCES)
+    cmake_parse_arguments(ZF "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
+
+    if(NOT ZF_TARGET_NAME OR NOT ZF_PRODUCT_NAME OR NOT ZF_PLUGIN_CODE OR NOT ZF_VARIANT_DEFINE OR NOT ZF_SOURCE_DIR OR NOT ZF_BINARY_DATA_TARGET)
+        message(FATAL_ERROR "zfilter_add_variant_plugin missing required arguments")
+    endif()
+
+    juce_add_plugin(${ZF_TARGET_NAME}
+        COMPANY_NAME                "SleepingSword"
+        IS_SYNTH                    FALSE
+        NEEDS_MIDI_INPUT            FALSE
+        NEEDS_MIDI_OUTPUT           FALSE
+        IS_MIDI_EFFECT              FALSE
+        EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+        COPY_PLUGIN_AFTER_BUILD     FALSE
+        PLUGIN_MANUFACTURER_CODE    ZFlt
+        PLUGIN_CODE                 ${ZF_PLUGIN_CODE}
+        FORMATS                     VST3 Standalone
+        PRODUCT_NAME                "${ZF_PRODUCT_NAME}"
+    )
+
+    target_sources(${ZF_TARGET_NAME}
+        PRIVATE
+            "${ZF_SOURCE_DIR}/PluginProcessor.cpp"
+            "${ZF_SOURCE_DIR}/PluginEditor.cpp"
+            ${ZF_SOURCES}
+    )
+
+    target_include_directories(${ZF_TARGET_NAME}
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/Source"
+            "${ZF_SOURCE_DIR}"
+    )
+
+    target_compile_definitions(${ZF_TARGET_NAME}
+        PUBLIC
+            ${ZF_VARIANT_DEFINE}=1
+            JUCE_WEB_BROWSER=0
+            JUCE_USE_CURL=0
+            JUCE_VST3_CAN_REPLACE_VST2=0
+            JUCE_DISPLAY_SPLASH_SCREEN=0
+    )
+
+    target_link_libraries(${ZF_TARGET_NAME}
+        PRIVATE
+            ${ZF_BINARY_DATA_TARGET}
+            juce::juce_audio_utils
+            juce::juce_dsp
+        PUBLIC
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_lto_flags
+            juce::juce_recommended_warning_flags
+    )
+endfunction()

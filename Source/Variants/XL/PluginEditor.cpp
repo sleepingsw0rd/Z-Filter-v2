@@ -1,4 +1,6 @@
 #include "PluginEditor.h"
+#include "BinaryData.h"
+#include "Shared/VariantSpec.h"
 
 //==============================================================================
 // 5x7 dot-matrix font data (ASCII 32-127)
@@ -286,7 +288,8 @@ void DotMatrixLCD::paint(juce::Graphics& g)
 ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
     : AudioProcessorEditor(&p), processorRef(p)
 {
-    setSize(1200, 450);
+    const auto windowSize = zfilter::currentVariantSpec().window_size;
+    setSize(windowSize.x, windowSize.y);
 
     // Load background image (1200x450 version)
     backgroundImage = juce::ImageCache::getFromMemory(

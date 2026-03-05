@@ -1,114 +1,80 @@
-# Z-Filter XL
+# Z-Filter v2
 
-A dual-filter morphing biquad audio plugin with expanded UI, built with JUCE. Based on the Airwindows Z-series filters by Chris Johnson.
+Z-Filter v2 is a single-repo JUCE build that ships three plugin variants from one codebase:
 
-![Z-Filter XL GUI](GUI/Screenshot-XL.png)
+- `Z-Filter2`: the primary Main variant
+- `Z-FilterMini2`: the compact single-filter variant
+- `Z-FilterXL2`: the expanded dual-filter variant
 
-## All Versions
+The old `sleepingsw0rd/Z-Filter` repo remains the v1/prototype reference. v2 releases live in this repo and are published through GitHub Releases, not branch-tracked binaries.
 
-| Z-Filter Mini | Z-Filter | Z-Filter XL |
-|:---:|:---:|:---:|
-| ![Mini](GUI/screenshot-mini.png) | ![Main](GUI/Screenshot-main.png) | ![XL](GUI/Screenshot-XL.png) |
-| Single filter, no LFO, minimal UI | Single filter, single LFO, compact UI | Dual filter, dual LFO, morph, expanded UI |
-| **[Download VST3](https://github.com/sleepingsw0rd/Z-Filter/raw/mini/Releases/Z-FilterMini.vst3/Contents/x86_64-win/Z-FilterMini.vst3)** | **[Download VST3](https://github.com/sleepingsw0rd/Z-Filter/raw/main/Releases/Z-Filter.vst3/Contents/x86_64-win/Z-Filter.vst3)** | **[Download VST3](https://github.com/sleepingsw0rd/Z-Filter/raw/v2-xl/Releases/Z-FilterXL.vst3/Contents/x86_64-win/Z-FilterXL.vst3)** |
-| [Documentation](https://github.com/sleepingsw0rd/Z-Filter/tree/mini#readme) | [Documentation](https://github.com/sleepingsw0rd/Z-Filter/tree/main#readme) | *You are here* |
+## Variants
 
-Drop into your VST3 folder (typically `C:\Program Files\Common Files\VST3\`) and scan in your DAW. All three versions can run side-by-side.
+| Variant | Screenshot | Notes |
+| --- | --- | --- |
+| `Z-FilterMini2` | ![Mini](GUI/screenshot-mini.png) | Single filter, compact UI |
+| `Z-Filter2` | ![Main](GUI/Screenshot-main.png) | Primary Main variant, shared baseline for new work |
+| `Z-FilterXL2` | ![XL](GUI/Screenshot-XL.png) | Dual filter, morph, expanded UI |
 
-## Features
+## Downloads
 
-- **Dual Filters (A + B)**: Independent filter type selection with 4 modes each — Lowpass, Highpass, Bandpass, Notch
-- **Serial / Parallel Routing**: Chain filters in series (A→B) or run in parallel (A||B)
-- **Filter Morphing**: Smoothly blend between Filter A and B with coefficient interpolation
-- **Morph LFO**: Dedicated LFO for morph position with tempo sync support
-- **Dual LFOs (A + B)**: Independent tempo-syncable LFOs modulating filter cutoff, with LFO Link mode
-- **Cascaded Biquad Architecture**: Up to 4 stages per filter (12-48 dB/octave) via independent Poles knobs
-- **Z-Output Stage**: Optional Airwindows output processing for analog character
-- **Opamp Modeling Stage**: Bandwidth-limited analog op-amp simulation
-- **Dot-Matrix LCD Display**: 4-row real-time parameter readout (HD44780 style)
-- **Freq Smooth Mode**: Per-sample coefficient recomputation for click-free frequency automation
-- **Dry/Wet Mix + Bypass**: Full signal control with LED indicators
+- Latest release: `https://github.com/sleepingsw0rd/Z-Filter-v2/releases/latest`
+- Old v1/prototype repo: `https://github.com/sleepingsw0rd/Z-Filter`
 
-## Controls
+Each release publishes immutable versioned assets:
 
-### FILTERS Section
+- `Z-Filter2-x.y.z-win-vst3.zip`
+- `Z-FilterMini2-x.y.z-win-vst3.zip`
+- `Z-FilterXL2-x.y.z-win-vst3.zip`
 
-| Control | Function |
-|---------|----------|
-| **On** (A / B) | Enable/disable each filter independently |
-| **LP / HP / BP / NT** | Filter type quick-select buttons (per row) |
-| **Poles** (A / B) | Filter resonance / cascade depth per filter |
-| **SER / PAR** | Toggle serial (A→B) or parallel (A\|\|B) routing |
+## Build
 
-### LFO Section
-
-| Control | Function |
-|---------|----------|
-| **Spd** (A / B) | LFO speed — free-running Hz or tempo-synced divisions |
-| **Dpt** (A / B) | LFO modulation depth |
-| **Sync** (A / B) | Toggle tempo sync per LFO |
-| **Link** | Link LFO B to LFO A (speed, depth, sync, phase) |
-
-### MORPH Section
-
-| Control | Function |
-|---------|----------|
-| **On** | Enable morph mode (forces both filters active) |
-| **Mrph** | Manual morph position (A↔B blend) |
-| **MSpd** | Morph LFO speed |
-| **MDpt** | Morph LFO depth |
-| **Sync** | Morph LFO tempo sync |
-
-### MASTER Section
-
-| Control | Function |
-|---------|----------|
-| **Frequency** (large knob) | Master filter cutoff |
-| **Input** | Pre-filter input gain |
-| **Level** | Post-filter output gain |
-| **Mix** | Dry/wet blend |
-| **ZOut** | Enable Z-Output stage |
-| **Byp** | Bypass all processing |
-| **Smth** | Enable freq smooth mode for click-free frequency automation |
-
-## Building
-
-### Requirements
+Requirements:
 
 - CMake 3.22+
-- C++17 compatible compiler (MSVC, GCC, Clang)
-- JUCE 7.0.12 (fetched automatically via CMake)
+- Visual Studio 2022 or another C++17-capable toolchain
+- JUCE 7.0.12 (fetched automatically by CMake)
 
-### Build Steps
+Build all variants:
 
-```bash
+```powershell
 cmake -B build -S .
-cmake --build build --config Release
+cmake --build build --config Release -- /m:1
 ```
 
-Build artifacts:
+Build a subset:
 
-- **VST3**: `build/ZFilter_artefacts/Release/VST3/Z-FilterXL.vst3`
-- **Standalone**: `build/ZFilter_artefacts/Release/Standalone/Z-FilterXL.exe`
+```powershell
+cmake -B build -S . -DZFILTER_BUILD_MINI=OFF
+cmake --build build --config Release -- /m:1
+```
 
-## DSP Signal Flow
+Outputs:
 
-1. Input gain with hard clip to [-1, 1]
-2. Frequency-dependent trim scaling
-3. Dual LFO modulation of filter cutoff (per-sample)
-4. Morph LFO modulation of morph position (per-sample)
-5. Filter processing with coefficient blend morphing
-6. Up to 4 cascaded biquad stages per filter (Transposed Direct Form II)
-7. Opamp stage: 15.5 kHz lowpass → polynomial soft saturation → 15.5 kHz lowpass
-8. Output gain
-9. Wet/dry mix blend
-10. TPDF dither
+- `build/ZFilter2_artefacts/Release/VST3/Z-Filter2.vst3`
+- `build/ZFilterMini2_artefacts/Release/VST3/Z-FilterMini2.vst3`
+- `build/ZFilterXL2_artefacts/Release/VST3/Z-FilterXL2.vst3`
 
-## Credits
+## Versioning
 
-- **Filter algorithms**: Based on [Airwindows](https://www.airwindows.com/) ZLowpass2, ZHighpass2, ZBandpass2, ZNotch2 by Chris Johnson (MIT License)
-- **Framework**: [JUCE](https://juce.com/) 7.0.12
+- `VERSION` is the single source of truth for the repo release version.
+- All three variants share the same release tag, for example `v2.0.0`.
+- Variant identity comes from distinct product names and plugin codes: `ZF21`, `ZF2M`, and `ZF2X`.
+- State serialization includes version and variant metadata so saved projects remain identifiable.
 
-## License
+## Development Model
 
-Filter DSP algorithms are derived from Airwindows code, licensed under the MIT License. See `Source/AirwindowsReference/FilterReference.h` for details.
+- Default branch: `main`
+- No long-lived variant branches
+- Shared work lands once and is consumed by all three variants in one build
+- Release binaries are never committed to the repo
+
+Legacy tags preserved before the reorg:
+
+- `legacy-main-1.0.0`
+- `legacy-mini-1.0.0`
+- `legacy-xl-2.0.0-prototype`
+
+## Release Process
+
+See [docs/release-process.md](docs/release-process.md).
