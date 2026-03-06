@@ -197,8 +197,8 @@ inline EqMorphRuntime buildEqMorphRuntime(ZFilterProcessor::FilterType filterTyp
 
     const auto& preset = ZFilterProcessor::getEqMorphPreset(filterType);
     const auto freqHz = juce::jlimit(20.0, sampleRate * 0.45, cutoffNormToHz(cutoffNorm));
-    const auto coeffA = buildEqFrameCoeffs(preset.a, freqHz, sampleRate);
-    const auto coeffB = buildEqFrameCoeffs(preset.b, freqHz, sampleRate);
+    const auto coeffA = buildEqFrameCoeffs(preset.frameA, freqHz, sampleRate);
+    const auto coeffB = buildEqFrameCoeffs(preset.frameB, freqHz, sampleRate);
     runtime.coeffs = lerp(coeffA, coeffB, preset.bakedMorph);
 
     if (!areFinite(runtime.coeffs))

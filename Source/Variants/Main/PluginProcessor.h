@@ -2,6 +2,8 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include "EQMorph/ZFilter_EQMorphPresetTable.h"
+#include "EQMorph/ZLowpass2_Staging.h"
 
 //==============================================================================
 // Z-Filter: Combined Airwindows filter plugin
@@ -50,7 +52,29 @@ public:
     //==============================================================================
     juce::AudioProcessorValueTreeState apvts;
 
-    enum FilterType { Lowpass = 0, Highpass, Bandpass, Notch };
+    enum FilterType
+    {
+        Lowpass = 0,
+        Highpass,
+        Bandpass,
+        Notch,
+        EQSlot1,
+        EQSlot2,
+        EQSlot3,
+        EQSlot4,
+        EQSlot5,
+        EQSlot6,
+        EQSlot7,
+        EQSlot8,
+        FilterTypeCount
+    };
+
+    static juce::StringArray getFilterTypeChoiceNames();
+    static juce::String getFilterTypeShortName(FilterType type);
+    static juce::String getFilterTypeDisplayName(FilterType type);
+    static bool isEqMorphType(FilterType type) noexcept;
+    static int eqSlotIndexForType(FilterType type) noexcept;
+    static const ZEqMorphPreset& getEqMorphPreset(FilterType type) noexcept;
 
 private:
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
@@ -97,7 +121,14 @@ private:
     double inTrimA = 0.0, inTrimB = 0.0;
     double outTrimA = 0.0, outTrimB = 0.0;
     double wetA = 0.0, wetB = 0.0;
+    double wetA2 = 0.0, wetB2 = 0.0;
+    double eqQScaleA_A = 1.0, eqQScaleA_B = 1.0;
+    double eqQScaleB_A = 1.0, eqQScaleB_B = 1.0;
     double mixA = 0.0, mixB = 0.0;
+    double eqTrimA_A = 1.0, eqTrimA_B = 1.0;
+    double eqTrimB_A = 1.0, eqTrimB_B = 1.0;
+    double eqDriveA_A = 0.0, eqDriveA_B = 0.0;
+    double eqDriveB_A = 0.0, eqDriveB_B = 0.0;
 
     // Morph smoothing state
     double morphA = 0.0, morphB = 0.0;
@@ -110,6 +141,13 @@ private:
 
     // Dither state
     uint32_t fpdL = 1, fpdR = 1;
+
+    aw::ZStaging eqStageAL;
+    aw::ZStaging eqStageAR;
+    aw::ZStaging eqStageBL;
+    aw::ZStaging eqStageBR;
+    aw::ZStaging eqStageMorphL;
+    aw::ZStaging eqStageMorphR;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ZFilterProcessor)
 };

@@ -46,6 +46,8 @@ private:
 
     KnobComponent frequencyKnob { KnobComponent::Large };
     KnobComponent resonanceKnob { KnobComponent::Small };
+    KnobComponent eqQAKnob { KnobComponent::Small };
+    KnobComponent eqQBKnob { KnobComponent::Small };
     KnobComponent outputKnob { KnobComponent::Small };
     KnobComponent mixKnob { KnobComponent::Small };
     KnobComponent inputKnob { KnobComponent::Small };
@@ -53,10 +55,6 @@ private:
     KnobComponent lfoDepthKnob { KnobComponent::Small };
 
     RoundButtonComponent bypassBtn;
-    RoundButtonComponent lpBtn;
-    RoundButtonComponent hpBtn;
-    RoundButtonComponent bpBtn;
-    RoundButtonComponent ntBtn;
     RoundButtonComponent lfoSyncBtn;
     RoundButtonComponent zOutBtn;
 
@@ -70,10 +68,6 @@ private:
     CircleButtonComponent smooth3Btn;
 
     LEDComponent bypassLED;
-    LEDComponent lpLED;
-    LEDComponent hpLED;
-    LEDComponent bpLED;
-    LEDComponent ntLED;
     LEDComponent lfoSyncLED;
     LEDComponent zOutLED;
     LEDComponent morphEnableLED;
@@ -83,6 +77,8 @@ private:
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> frequencyAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> resonanceAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> eqQAAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> eqQBAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> mixAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAttachment;

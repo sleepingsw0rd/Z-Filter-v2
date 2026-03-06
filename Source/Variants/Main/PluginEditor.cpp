@@ -300,6 +300,8 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
     // Knobs
     addAndMakeVisible(frequencyKnob);
     addAndMakeVisible(resonanceKnob);
+    addAndMakeVisible(eqQAKnob);
+    addAndMakeVisible(eqQBKnob);
     addAndMakeVisible(outputKnob);
     addAndMakeVisible(mixKnob);
     addAndMakeVisible(inputKnob);
@@ -310,10 +312,6 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
     // Buttons
     auto addBtn = [this](RoundButtonComponent& btn) { addAndMakeVisible(btn); };
     addBtn(bypassBtn);
-    addBtn(lpBtn);
-    addBtn(hpBtn);
-    addBtn(bpBtn);
-    addBtn(ntBtn);
     addBtn(lfoSyncBtn);
     addBtn(zOutBtn);
     addBtn(morphEnableBtn);
@@ -326,10 +324,6 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
 
     // LEDs
     addAndMakeVisible(bypassLED);
-    addAndMakeVisible(lpLED);
-    addAndMakeVisible(hpLED);
-    addAndMakeVisible(bpLED);
-    addAndMakeVisible(ntLED);
     addAndMakeVisible(lfoSyncLED);
     addAndMakeVisible(zOutLED);
     addAndMakeVisible(morphEnableLED);
@@ -343,13 +337,15 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
         param->setValueNotifyingHost(param->getValue() < 0.5f ? 1.0f : 0.0f);
     };
 
-    auto setFilter = [this](int index) {
-        processorRef.apvts.getParameter("filterTypeA")->setValueNotifyingHost((float)index / 3.0f);
+    const auto typeDen = static_cast<float>(ZFilterProcessor::FilterTypeCount - 1);
+    auto getTypeIndex = [typeDen](juce::RangedAudioParameter* param) {
+        return juce::jlimit(0, static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1,
+                            juce::roundToInt(param->getValue() * typeDen));
     };
-    lpBtn.onClick = [setFilter]() { setFilter(0); };
-    hpBtn.onClick = [setFilter]() { setFilter(1); };
-    bpBtn.onClick = [setFilter]() { setFilter(2); };
-    ntBtn.onClick = [setFilter]() { setFilter(3); };
+    auto setTypeIndex = [typeDen](juce::RangedAudioParameter* param, int index) {
+        const auto safeIndex = juce::jlimit(0, static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1, index);
+        param->setValueNotifyingHost(static_cast<float>(safeIndex) / typeDen);
+    };
 
     zOutBtn.onClick = [this]() {
         auto* param = processorRef.apvts.getParameter("zOutputStage");
@@ -367,20 +363,26 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
         param->setValueNotifyingHost(param->getValue() < 0.5f ? 1.0f : 0.0f);
     };
 
-    // Filter A stepped selector (cycles through LP/HP/BP/NT)
-    filterABtn.onClick = [this]() {
-        auto* param = processorRef.apvts.getParameter("filterTypeA");
-        int current = (int)(param->getValue() * 3.0f + 0.5f);
-        int next = (current + 1) % 4;
-        param->setValueNotifyingHost((float)next / 3.0f);
+    // Filter A stepped selector (cycles classic + EQ slots)
+    filterABtn.onClick = [this, getTypeIndex, setTypeIndex]() {
+        auto* param = dynamic_cast<juce::RangedAudioParameter*>(processorRef.apvts.getParameter("filterTypeA"));
+        if (param == nullptr)
+            return;
+
+        const int current = getTypeIndex(param);
+        const int next = (current + 1) % static_cast<int>(ZFilterProcessor::FilterTypeCount);
+        setTypeIndex(param, next);
     };
 
-    // Filter B stepped selector
-    filterBBtn.onClick = [this]() {
-        auto* param = processorRef.apvts.getParameter("filterTypeB");
-        int current = (int)(param->getValue() * 3.0f + 0.5f);
-        int next = (current + 1) % 4;
-        param->setValueNotifyingHost((float)next / 3.0f);
+    // Filter B stepped selector (cycles classic + EQ slots)
+    filterBBtn.onClick = [this, getTypeIndex, setTypeIndex]() {
+        auto* param = dynamic_cast<juce::RangedAudioParameter*>(processorRef.apvts.getParameter("filterTypeB"));
+        if (param == nullptr)
+            return;
+
+        const int current = getTypeIndex(param);
+        const int next = (current + 1) % static_cast<int>(ZFilterProcessor::FilterTypeCount);
+        setTypeIndex(param, next);
     };
 
     // LFO target 3-way toggle (Cutoff/Morph/Both)
@@ -421,6 +423,10 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
         processorRef.apvts, "frequency", frequencyKnob);
     resonanceAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         processorRef.apvts, "resonance", resonanceKnob);
+    eqQAAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+        processorRef.apvts, "eqQA", eqQAKnob);
+    eqQBAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
+        processorRef.apvts, "eqQB", eqQBKnob);
     outputAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
         processorRef.apvts, "output", outputKnob);
     mixAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
@@ -451,8 +457,10 @@ void ZFilterEditor::timerCallback()
 void ZFilterEditor::updateDisplay()
 {
     // Read params
-    int filterTypeA = (int)*processorRef.apvts.getRawParameterValue("filterTypeA");
-    int filterTypeB = (int)*processorRef.apvts.getRawParameterValue("filterTypeB");
+    int filterTypeA = juce::jlimit(0, static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1,
+        static_cast<int>(*processorRef.apvts.getRawParameterValue("filterTypeA")));
+    int filterTypeB = juce::jlimit(0, static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1,
+        static_cast<int>(*processorRef.apvts.getRawParameterValue("filterTypeB")));
     bool morphOn = *processorRef.apvts.getRawParameterValue("morphEnabled") > 0.5f;
     float morph = *processorRef.apvts.getRawParameterValue("morph");
     int lfoTgt = (int)*processorRef.apvts.getRawParameterValue("lfoTarget");
@@ -468,16 +476,22 @@ void ZFilterEditor::updateDisplay()
     bool lfoSync = *processorRef.apvts.getRawParameterValue("lfoSync") > 0.5f;
     bool freqSmooth = *processorRef.apvts.getRawParameterValue("freqSmooth") > 0.5f;
 
-    // Filter type short names
-    const char* typeShort[] = { "LP", "HP", "BP", "NT" };
-    const char* typeNames[] = { "LOWPASS", "HIGHPASS", "BANDPASS", "NOTCH" };
     const char* tgtNames[] = { "CUT", "MRP", "C+M" };
+    const auto typeA = static_cast<ZFilterProcessor::FilterType>(filterTypeA);
+    const auto typeB = static_cast<ZFilterProcessor::FilterType>(filterTypeB);
+    const bool eqAActive = ZFilterProcessor::isEqMorphType(typeA);
+    const bool eqBActive = ZFilterProcessor::isEqMorphType(typeB);
+
+    eqQAKnob.setEnabled(eqAActive);
+    eqQAKnob.setAlpha(eqAActive ? 1.0f : 0.35f);
+    eqQBKnob.setEnabled(eqBActive);
+    eqQBKnob.setAlpha(eqBActive ? 1.0f : 0.35f);
 
     juce::String row0, row1, row2, row3;
 
     if (morphOn) {
-        juce::String tA = (filterTypeA >= 0 && filterTypeA <= 3) ? typeShort[filterTypeA] : "LP";
-        juce::String tB = (filterTypeB >= 0 && filterTypeB <= 3) ? typeShort[filterTypeB] : "BP";
+        juce::String tA = ZFilterProcessor::getFilterTypeShortName(typeA);
+        juce::String tB = ZFilterProcessor::getFilterTypeShortName(typeB);
         row0 = "Z-FILTER MORPH " + tA + ">" + tB;
         if (zOut) row0 += " ZOUT";
         if (freqSmooth) row0 += " SM1";
@@ -485,7 +499,7 @@ void ZFilterEditor::updateDisplay()
         if (*processorRef.apvts.getRawParameterValue("morphSmooth3") > 0.5f) row0 += " SM3";
         row2 = "MORPH:" + juce::String(morph * 100.0f, 0) + "% RES:" + juce::String(reso * 100.0f, 0) + "%";
     } else {
-        juce::String typeName = (filterTypeA >= 0 && filterTypeA <= 3) ? typeNames[filterTypeA] : "LOWPASS";
+        juce::String typeName = ZFilterProcessor::getFilterTypeDisplayName(typeA);
         row0 = "Z-FILTER " + typeName;
         if (zOut) row0 += " ZOUT";
         if (freqSmooth) row0 += " SM1";
@@ -526,15 +540,11 @@ void ZFilterEditor::updateDisplay()
 
     // LEDs
     bypassLED.setActive(bypassed);
-    lpLED.setActive(filterTypeA == 0);
-    hpLED.setActive(filterTypeA == 1);
-    bpLED.setActive(filterTypeA == 2);
-    ntLED.setActive(filterTypeA == 3);
     lfoSyncLED.setActive(lfoSync);
     zOutLED.setActive(zOut);
     morphEnableLED.setActive(morphOn);
-    filterALED.setActive(morphOn);
-    filterBLED.setActive(morphOn);
+    filterALED.setActive(true);
+    filterBLED.setActive(true);
     lfoTargetLED.setActive(lfoTgt > 0);
     smooth1Btn.setActive(freqSmooth);
     smooth2Btn.setActive(*processorRef.apvts.getRawParameterValue("morphSmooth2") > 0.5f);
@@ -557,27 +567,34 @@ void ZFilterEditor::paint(juce::Graphics& g)
     g.setFont(juce::Font(11.0f));
 
     // Dynamic labels for Flt A, Flt B, and Tgt
-    const char* typeShort[] = { "LP", "HP", "BP", "NT" };
     const char* tgtNames[] = { "CUT", "MRP", "C+M" };
-    int filterTypeA = (int)*processorRef.apvts.getRawParameterValue("filterTypeA");
-    int filterTypeB = (int)*processorRef.apvts.getRawParameterValue("filterTypeB");
+    int filterTypeA = juce::jlimit(0, static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1,
+        static_cast<int>(*processorRef.apvts.getRawParameterValue("filterTypeA")));
+    int filterTypeB = juce::jlimit(0, static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1,
+        static_cast<int>(*processorRef.apvts.getRawParameterValue("filterTypeB")));
     int lfoTgt = (int)*processorRef.apvts.getRawParameterValue("lfoTarget");
+    const auto typeA = static_cast<ZFilterProcessor::FilterType>(filterTypeA);
+    const auto typeB = static_cast<ZFilterProcessor::FilterType>(filterTypeB);
 
-    juce::String fltALabel = "A>" + juce::String(typeShort[juce::jlimit(0, 3, filterTypeA)]);
-    juce::String fltBLabel = "B>" + juce::String(typeShort[juce::jlimit(0, 3, filterTypeB)]);
+    juce::String fltALabel = "A>" + ZFilterProcessor::getFilterTypeShortName(typeA);
+    juce::String fltBLabel = "B>" + ZFilterProcessor::getFilterTypeShortName(typeB);
     juce::String tgtLabel = juce::String("Tgt>") + tgtNames[juce::jlimit(0, 2, lfoTgt)];
 
     const int labelY = 253;
     g.drawText("Bypass",   52, labelY, 50, 14, juce::Justification::centred);
     g.drawText("ZOut",    109, labelY, 50, 14, juce::Justification::centred);
-    g.drawText("Morph",   166, labelY, 50, 14, juce::Justification::centred);
-    g.drawText(fltALabel,  223, labelY, 50, 14, juce::Justification::centred);
-    g.drawText("Mrph",    280, labelY, 50, 14, juce::Justification::centred);
-    g.drawText(fltBLabel,  337, labelY, 50, 14, juce::Justification::centred);
-    g.drawText("LP",      394, labelY, 50, 14, juce::Justification::centred);
-    g.drawText("HP",      451, labelY, 50, 14, juce::Justification::centred);
-    g.drawText("BP",      508, labelY, 50, 14, juce::Justification::centred);
-    g.drawText("NT",      565, labelY, 50, 14, juce::Justification::centred);
+    const auto eqLabelColour = juce::Colour(0xffb0b0b0);
+
+    g.drawText(fltALabel,  166, labelY, 50, 14, juce::Justification::centred);
+    g.setColour(eqLabelColour.withMultipliedAlpha(ZFilterProcessor::isEqMorphType(typeA) ? 1.0f : 0.35f));
+    g.drawText("EQ-A Res", 214, labelY, 68, 14, juce::Justification::centred);
+    g.setColour(juce::Colour(0xffb0b0b0));
+    g.drawText(fltBLabel,  280, labelY, 50, 14, juce::Justification::centred);
+    g.setColour(eqLabelColour.withMultipliedAlpha(ZFilterProcessor::isEqMorphType(typeB) ? 1.0f : 0.35f));
+    g.drawText("EQ-B Res", 328, labelY, 68, 14, juce::Justification::centred);
+    g.setColour(juce::Colour(0xffb0b0b0));
+    g.drawText("Morph",   394, labelY, 50, 14, juce::Justification::centred);
+    g.drawText("Morph Amount", 433, labelY, 86, 14, juce::Justification::centred);
     g.drawText("Spd",     622, labelY, 50, 14, juce::Justification::centred);
     g.drawText("Dpt",     679, labelY, 50, 14, juce::Justification::centred);
     g.drawText("Sync",    736, labelY, 50, 14, juce::Justification::centred);
@@ -615,31 +632,26 @@ void ZFilterEditor::resized()
     zOutBtn.setBounds(114, btnY, 40, 24);
     zOutLED.setBounds(129, ledY, 10, 10);
 
-    // Morph Enable (center=191)
-    morphEnableBtn.setBounds(171, btnY, 40, 24);
-    morphEnableLED.setBounds(186, ledY, 10, 10);
+    // Filter A stepped selector (center=191)
+    filterABtn.setBounds(171, btnY, 40, 24);
+    filterALED.setBounds(186, ledY, 10, 10);
 
-    // Filter A stepped selector (center=248)
-    filterABtn.setBounds(228, btnY, 40, 24);
-    filterALED.setBounds(243, ledY, 10, 10);
+    // EQ Q A (center=248)
+    eqQAKnob.setBounds(229, knobY, 38, 38);
 
-    // Morph knob (center=305)
-    morphKnob.setBounds(286, knobY, 38, 38);
+    // Filter B stepped selector (center=305)
+    filterBBtn.setBounds(285, btnY, 40, 24);
+    filterBLED.setBounds(300, ledY, 10, 10);
 
-    // Filter B stepped selector (center=362)
-    filterBBtn.setBounds(342, btnY, 40, 24);
-    filterBLED.setBounds(357, ledY, 10, 10);
+    // EQ Q B (center=362)
+    eqQBKnob.setBounds(343, knobY, 38, 38);
 
-    // Filter type buttons (LP/HP/BP/NT) - quick-set for Filter A
-    lpBtn.setBounds(399, btnY, 40, 24);
-    hpBtn.setBounds(456, btnY, 40, 24);
-    bpBtn.setBounds(513, btnY, 40, 24);
-    ntBtn.setBounds(570, btnY, 40, 24);
+    // Morph Enable (center=419)
+    morphEnableBtn.setBounds(399, btnY, 40, 24);
+    morphEnableLED.setBounds(414, ledY, 10, 10);
 
-    lpLED.setBounds(414, ledY, 10, 10);
-    hpLED.setBounds(471, ledY, 10, 10);
-    bpLED.setBounds(528, ledY, 10, 10);
-    ntLED.setBounds(585, ledY, 10, 10);
+    // Morph amount (center=476)
+    morphKnob.setBounds(457, knobY, 38, 38);
 
     // LFO controls
     lfoSpeedKnob.setBounds(628, knobY, 38, 38);
