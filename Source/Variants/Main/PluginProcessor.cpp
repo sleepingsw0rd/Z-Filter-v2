@@ -15,6 +15,54 @@ double eqQScaleFromNormalized(double normalized) noexcept
 {
     return std::pow(64.0, juce::jlimit(0.0, 1.0, normalized) - 0.5);
 }
+
+double envAttackMsFromNormalized(double normalized) noexcept
+{
+    return 2.0 * std::pow(500.0, juce::jlimit(0.0, 1.0, normalized));
+}
+
+double envReleaseMsFromNormalized(double normalized) noexcept
+{
+    return 20.0 * std::pow(300.0, juce::jlimit(0.0, 1.0, normalized));
+}
+
+double envCoeffFromMs(double ms, double sampleRate) noexcept
+{
+    const double samples = juce::jmax(1.0, ms * 0.001 * sampleRate);
+    return std::exp(-1.0 / samples);
+}
+
+double envSensitivityFromNormalized(double normalized) noexcept
+{
+    return 0.25 * std::pow(32.0, juce::jlimit(0.0, 1.0, normalized));
+}
+
+double applyEnvShape(double value, double normalizedShape) noexcept
+{
+    const double shapedValue = juce::jlimit(0.0, 1.0, value);
+    const double shape = (juce::jlimit(0.0, 1.0, normalizedShape) * 2.0) - 1.0;
+
+    if (std::abs(shape) < 1.0e-6)
+        return shapedValue;
+
+    const double exponent = shape < 0.0
+        ? juce::jmax(0.25, 1.0 + (shape * 0.8))
+        : 1.0 + (shape * 5.0);
+
+    return std::pow(shapedValue, exponent);
+}
+
+zfilter::analog::Mode analogModeForType(ZFilterProcessor::FilterType type) noexcept
+{
+    switch (type)
+    {
+        case ZFilterProcessor::AnalogLowpass:  return zfilter::analog::Mode::lowpass;
+        case ZFilterProcessor::AnalogHighpass: return zfilter::analog::Mode::highpass;
+        case ZFilterProcessor::AnalogBandpass: return zfilter::analog::Mode::bandpass;
+        case ZFilterProcessor::AnalogNotch:    return zfilter::analog::Mode::notch;
+        default:                               return zfilter::analog::Mode::lowpass;
+    }
+}
 }
 
 ZFilterProcessor::ZFilterProcessor()
@@ -41,7 +89,17 @@ juce::StringArray ZFilterProcessor::getFilterTypeChoiceNames()
     for (int i = 0; i < kZEqMorphSlotCount; ++i)
         names.add(slots[static_cast<size_t>(i)].uiName);
 
+    names.add("Analog LP");
+    names.add("Analog HP");
+    names.add("Analog BP");
+    names.add("Analog Notch");
+
     return names;
+}
+
+juce::StringArray ZFilterProcessor::getEnvelopeModeChoiceNames()
+{
+    return { "Peak", "RMS", "Punch", "AR" };
 }
 
 juce::String ZFilterProcessor::getFilterTypeShortName(FilterType type)
@@ -52,6 +110,10 @@ juce::String ZFilterProcessor::getFilterTypeShortName(FilterType type)
         case Highpass: return "HP";
         case Bandpass: return "BP";
         case Notch: return "NT";
+        case AnalogLowpass: return "ALP";
+        case AnalogHighpass: return "AHP";
+        case AnalogBandpass: return "ABP";
+        case AnalogNotch: return "ANT";
         case FilterTypeCount: break;
         default:
         {
@@ -71,6 +133,10 @@ juce::String ZFilterProcessor::getFilterTypeDisplayName(FilterType type)
         case Highpass: return "HIGHPASS";
         case Bandpass: return "BANDPASS";
         case Notch: return "NOTCH";
+        case AnalogLowpass: return "ANALOG LP";
+        case AnalogHighpass: return "ANALOG HP";
+        case AnalogBandpass: return "ANALOG BP";
+        case AnalogNotch: return "ANALOG NOTCH";
         case FilterTypeCount: break;
         default:
             return getEqMorphPreset(type).uiName.toUpperCase();
@@ -79,9 +145,28 @@ juce::String ZFilterProcessor::getFilterTypeDisplayName(FilterType type)
     return "LOWPASS";
 }
 
+juce::String ZFilterProcessor::getEnvelopeModeShortName(EnvelopeMode mode)
+{
+    switch (mode)
+    {
+        case EnvPeak: return "PK";
+        case EnvRms: return "RM";
+        case EnvPunch: return "PN";
+        case EnvAr: return "AR";
+        case EnvelopeModeCount: break;
+    }
+
+    return "PK";
+}
+
 bool ZFilterProcessor::isEqMorphType(FilterType type) noexcept
 {
     return type >= EQSlot1 && type <= EQSlot8;
+}
+
+bool ZFilterProcessor::isAnalogType(FilterType type) noexcept
+{
+    return type >= AnalogLowpass && type <= AnalogNotch;
 }
 
 int ZFilterProcessor::eqSlotIndexForType(FilterType type) noexcept
@@ -105,9 +190,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout ZFilterProcessor::createPara
         juce::ParameterID("filterTypeA", 2), "Filter Type A",
         getFilterTypeChoiceNames(), 0));
 
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID("filterAEnabled", 1), "Filter A Enabled", true));
+
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID("filterTypeB", 2), "Filter Type B",
         getFilterTypeChoiceNames(), 2));
+
+    params.push_back(std::make_unique<juce::AudioParameterBool>(
+        juce::ParameterID("filterBEnabled", 1), "Filter B Enabled", false));
 
     params.push_back(std::make_unique<juce::AudioParameterBool>(
         juce::ParameterID("morphEnabled", 1), "Morph Enabled", false));
@@ -115,6 +206,30 @@ juce::AudioProcessorValueTreeState::ParameterLayout ZFilterProcessor::createPara
     params.push_back(std::make_unique<juce::AudioParameterFloat>(
         juce::ParameterID("morph", 1), "Morph",
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.0f));
+
+    params.push_back(std::make_unique<juce::AudioParameterChoice>(
+        juce::ParameterID("envMode", 1), "Envelope Mode",
+        getEnvelopeModeChoiceNames(), 0));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("envAmount", 1), "Envelope Amount",
+        juce::NormalisableRange<float>(-1.0f, 1.0f, 0.001f), 0.0f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("envAttack", 1), "Envelope Attack",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.2f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("envRelease", 1), "Envelope Release",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.35f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("envSensitivity", 1), "Envelope Sensitivity",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.55f));
+
+    params.push_back(std::make_unique<juce::AudioParameterFloat>(
+        juce::ParameterID("envShape", 1), "Envelope Shape",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.5f));
 
     params.push_back(std::make_unique<juce::AudioParameterChoice>(
         juce::ParameterID("lfoTarget", 1), "LFO Target",
@@ -218,7 +333,23 @@ void ZFilterProcessor::prepareToPlay(double sampleRate, int)
     eqTrimB_A = eqTrimB_B = 1.0;
     eqDriveA_A = eqDriveA_B = 0.0;
     eqDriveB_A = eqDriveB_B = 0.0;
+    levelCompA_A = levelCompA_B = 1.0;
+    levelCompB_A = levelCompB_B = 1.0;
+    envAmountA = envAmountB = 0.0;
+    envAttackA = envAttackB = 0.2;
+    envReleaseA = envReleaseB = 0.35;
+    envSensitivityA = envSensitivityB = 0.55;
+    envShapeA = envShapeB = 0.5;
+    levelCompTypeA = levelCompTypeB = -1;
+    levelCompEnabledA = levelCompEnabledB = false;
+    levelCompCutoffA = levelCompCutoffB = -1.0;
+    levelCompResonanceA = levelCompResonanceB = -1.0;
+    levelCompWetA = levelCompWetB = -1.0;
     freqA = freqB = 0.5;
+    envFollower = 0.0;
+    envPrevDetector = 0.0;
+    envArValue = 0.0;
+    envArAttacking = false;
 
     eqStageAL.prepare(sampleRate);
     eqStageAR.prepare(sampleRate);
@@ -226,6 +357,8 @@ void ZFilterProcessor::prepareToPlay(double sampleRate, int)
     eqStageBR.prepare(sampleRate);
     eqStageMorphL.prepare(sampleRate);
     eqStageMorphR.prepare(sampleRate);
+    analogCascadeA.reset();
+    analogCascadeB.reset();
 
     fpdL = 1; while (fpdL < 16386) fpdL = (uint32_t)rand() * (uint32_t)UINT32_MAX;
     fpdR = 1; while (fpdR < 16386) fpdR = (uint32_t)rand() * (uint32_t)UINT32_MAX;
@@ -255,10 +388,19 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     // Read parameters
     const auto filterTypeA = static_cast<FilterType>(juce::jlimit(0, static_cast<int>(FilterTypeCount) - 1,
         static_cast<int>(*apvts.getRawParameterValue("filterTypeA"))));
+    const bool filterAEnabled = *apvts.getRawParameterValue("filterAEnabled") > 0.5f;
     const auto filterTypeB = static_cast<FilterType>(juce::jlimit(0, static_cast<int>(FilterTypeCount) - 1,
         static_cast<int>(*apvts.getRawParameterValue("filterTypeB"))));
+    const bool filterBEnabled = *apvts.getRawParameterValue("filterBEnabled") > 0.5f;
     const bool morphEnabled = *apvts.getRawParameterValue("morphEnabled") > 0.5f;
     const float morphParam = *apvts.getRawParameterValue("morph");
+    const auto envMode = static_cast<EnvelopeMode>(juce::jlimit(0, static_cast<int>(EnvelopeModeCount) - 1,
+        static_cast<int>(*apvts.getRawParameterValue("envMode"))));
+    const float envAmountParam = *apvts.getRawParameterValue("envAmount");
+    const float envAttackParam = *apvts.getRawParameterValue("envAttack");
+    const float envReleaseParam = *apvts.getRawParameterValue("envRelease");
+    const float envSensitivityParam = *apvts.getRawParameterValue("envSensitivity");
+    const float envShapeParam = *apvts.getRawParameterValue("envShape");
     const int lfoTarget = (int)*apvts.getRawParameterValue("lfoTarget");
     const bool bypassed = *apvts.getRawParameterValue("bypass") > 0.5f;
     const float mixParam = *apvts.getRawParameterValue("mix");
@@ -275,14 +417,18 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     const bool freqSmoothEnabled = *apvts.getRawParameterValue("freqSmooth") > 0.5f;
     const bool morphSmooth2 = *apvts.getRawParameterValue("morphSmooth2") > 0.5f;
     const bool morphSmooth3 = *apvts.getRawParameterValue("morphSmooth3") > 0.5f;
-    const bool filterAIsEqMorph = isEqMorphType(filterTypeA);
-    const bool filterBIsEqMorph = isEqMorphType(filterTypeB);
+    const bool filterAIsEqMorph = filterAEnabled && isEqMorphType(filterTypeA);
+    const bool filterBIsEqMorph = filterBEnabled && isEqMorphType(filterTypeB);
+    const bool filterAIsAnalog = filterAEnabled && isAnalogType(filterTypeA);
+    const bool filterBIsAnalog = filterBEnabled && isAnalogType(filterTypeB);
+    const bool morphActive = morphEnabled && filterAEnabled && filterBEnabled;
+    const bool anyEqMorphInPath = filterAIsEqMorph || filterBIsEqMorph;
     const double eqQScaleA = eqQScaleFromNormalized((double)eqQAParam);
     const double eqQScaleB = eqQScaleFromNormalized((double)eqQBParam);
 
     // Morph smoothing
     morphA = morphB;
-    morphB = morphEnabled ? (double)morphParam : 0.0;
+    morphB = morphActive ? (double)morphParam : 0.0;
 
     freqA = freqB;
     freqB = (double)B;
@@ -335,6 +481,13 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             bqA[biq_bB2] = runtime.coeffs.a2;
             outEqTrim = runtime.trimLinear;
             outEqDrive = runtime.drive;
+            return;
+        }
+
+        if (isAnalogType(type))
+        {
+            bqA[biq_freq] = 0.0;
+            bqA[biq_reso] = eqQScale;
             return;
         }
 
@@ -404,19 +557,27 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         bqA[biq_bB2] = (1.0 - Kv / bqA[biq_reso] + Kv * Kv) * normv;
     };
 
-    // Save previous biq_freq for trim smoothing (before computeFilterCoeffs overwrites it)
-    double prevBiqFreqA = biquadA[biq_freq];
+    // Save previous active biquad freq for trim smoothing
+    const auto prevAnalogTrimRef = zfilter::analog::cutoffNormToHz(freqA, sr) / sr;
+    const auto currentAnalogTrimRef = zfilter::analog::cutoffNormToHz(freqB, sr) / sr;
+    const bool primaryUsesTrim = filterAEnabled || filterBEnabled;
+    const double prevBiqFreqPrimary = filterAEnabled
+        ? (filterAIsAnalog ? prevAnalogTrimRef : biquadA[biq_freq])
+        : (filterBEnabled ? (filterBIsAnalog ? prevAnalogTrimRef : biquadA2[biq_freq]) : 0.0);
 
     // Compute coefficients for Filter A (primary arrays)
     double clipFactorA = 1.0; bool useClipA = false;
     double eqTrimA = 1.0; double eqDriveA = 0.0;
-    computeFilterCoeffs(filterTypeA, (double)B, eqQScaleA,
-        biquadA, clipFactorA, useClipA, eqTrimA, eqDriveA);
+    if (filterAEnabled && !filterAIsAnalog)
+    {
+        computeFilterCoeffs(filterTypeA, (double)B, eqQScaleA,
+            biquadA, clipFactorA, useClipA, eqTrimA, eqDriveA);
+    }
 
-    // Compute coefficients for Filter B (second arrays) when morph is enabled
+    // Compute coefficients for Filter B (second arrays) when active
     double clipFactorB = 1.0; bool useClipB = false;
     double eqTrimB = 1.0; double eqDriveB = 0.0;
-    if (morphEnabled) {
+    if (filterBEnabled && !filterBIsAnalog) {
         computeFilterCoeffs(filterTypeB, (double)B, eqQScaleB,
             biquadA2, clipFactorB, useClipB, eqTrimB, eqDriveB);
     }
@@ -440,9 +601,19 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     }
     const auto classicPoles = std::pow(D, 2.0);
     wetA = wetB;
-    wetB = filterAIsEqMorph ? 0.25 : classicPoles;
+    wetB = filterAEnabled ? (filterAIsEqMorph ? 0.25 : classicPoles) : 0.0;
     wetA2 = wetB2;
-    wetB2 = filterBIsEqMorph ? 0.25 : classicPoles;
+    wetB2 = filterBEnabled ? (filterBIsEqMorph ? 0.25 : classicPoles) : 0.0;
+    envAmountA = envAmountB;
+    envAmountB = (double)envAmountParam;
+    envAttackA = envAttackB;
+    envAttackB = (double)envAttackParam;
+    envReleaseA = envReleaseB;
+    envReleaseB = (double)envReleaseParam;
+    envSensitivityA = envSensitivityB;
+    envSensitivityB = (double)envSensitivityParam;
+    envShapeA = envShapeB;
+    envShapeB = (double)envShapeParam;
     eqQScaleA_A = eqQScaleA_B;
     eqQScaleA_B = eqQScaleA;
     eqQScaleB_A = eqQScaleB_B;
@@ -457,6 +628,10 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     eqDriveB_A = eqDriveB_B;
     eqDriveB_B = eqDriveB;
 
+    const double currentBiqFreqPrimary = filterAEnabled
+        ? (filterAIsAnalog ? currentAnalogTrimRef : biquadA[biq_freq])
+        : (filterBEnabled ? (filterBIsAnalog ? currentAnalogTrimRef : biquadA2[biq_freq]) : 0.0);
+
     double iirAmountA = 0.00069 / overallscale;
     double K, norm;
     fixA[fix_freq] = fixB[fix_freq] = 15500.0 / sr;
@@ -469,10 +644,14 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     fixA[fix_b1] = fixB[fix_b1] = 2.0 * (K * K - 1.0) * norm;
     fixA[fix_b2] = fixB[fix_b2] = (1.0 - K / fixB[fix_reso] + K * K) * norm;
 
-    double trimOld = 0.1 + (3.712 * prevBiqFreqA);
-    double trimNew = 0.1 + (3.712 * biquadA[biq_freq]);
+    double trimOld = primaryUsesTrim
+        ? 0.1 + (3.712 * prevBiqFreqPrimary)
+        : 1.0;
+    double trimNew = primaryUsesTrim
+        ? 0.1 + (3.712 * currentBiqFreqPrimary)
+        : 1.0;
 
-    bool morphCoefficientBlend = morphEnabled;
+    bool morphCoefficientBlend = morphActive;
 
     // LFO frequency computation
     double lfoFreqHz = 0.0;
@@ -533,6 +712,15 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             bqA_arr[biq_b2] = runtime.coeffs.a2;
             outEqTrim = runtime.trimLinear;
             outEqDrive = runtime.drive;
+            return;
+        }
+
+        if (isAnalogType(type))
+        {
+            outEqTrim = 1.0;
+            outEqDrive = 0.0;
+            bqA_arr[biq_freq] = 0.0;
+            bqA_arr[biq_reso] = eqQScale;
             return;
         }
 
@@ -687,6 +875,113 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         smpR = stageR.processPost(smpR, drive);
     };
 
+    auto processAnalog = [&](double& smpL, double& smpR,
+                             FilterType type,
+                             zfilter::analog::Cascade& cascade,
+                             double g,
+                             double resonance,
+                             double wetVal) {
+        cascade.process(smpL, smpR,
+                        analogModeForType(type),
+                        g,
+                        zfilter::analog::dampingFromResonance(resonance),
+                        wetVal);
+    };
+
+    auto estimateFilterMakeup = [&](FilterType type,
+                                    bool enabled,
+                                    double cutoffNorm,
+                                    double eqQScale,
+                                    double wetVal) {
+        if (!enabled)
+            return 1.0;
+
+        const bool eqMorph = isEqMorphType(type);
+        const bool analog = isAnalogType(type);
+        constexpr int warmupSamples = 96;
+        constexpr int measureSamples = 128;
+        constexpr double eps = 1.0e-12;
+
+        double inputEnergy = 0.0;
+        double outputEnergy = 0.0;
+        double probeLP = 0.0;
+        uint32_t seed = 0x9E3779B9u + (static_cast<uint32_t>(type) * 0x85EBCA6Bu);
+
+        double clipFactor = 1.0;
+        bool useClip = false;
+        double trimLinear = 1.0;
+        double drive = 0.0;
+        double estA[biq_total] = {};
+        double estB[biq_total] = {};
+        double estC[biq_total] = {};
+        double estD[biq_total] = {};
+        aw::ZStaging stageL;
+        aw::ZStaging stageR;
+        zfilter::analog::Cascade analogCascade;
+
+        if (!analog)
+        {
+            computeFilterCoeffs(type, cutoffNorm, eqQScale, estA, clipFactor, useClip, trimLinear, drive);
+            estA[biq_a0] = estA[biq_aB0];
+            estA[biq_a1] = estA[biq_aB1];
+            estA[biq_a2] = estA[biq_aB2];
+            estA[biq_b1] = estA[biq_bB1];
+            estA[biq_b2] = estA[biq_bB2];
+
+            for (int x = 0; x < 7; ++x)
+                estB[x] = estC[x] = estD[x] = estA[x];
+        }
+
+        if (eqMorph)
+        {
+            stageL.prepare(sr);
+            stageR.prepare(sr);
+        }
+        else if (analog)
+        {
+            analogCascade.reset();
+        }
+
+        const double analogG = analog
+            ? zfilter::analog::gFromCutoffHz(zfilter::analog::cutoffNormToHz(cutoffNorm, sr), sr)
+            : 0.0;
+
+        for (int n = 0; n < warmupSamples + measureSamples; ++n)
+        {
+            seed = seed * 1664525u + 1013904223u;
+            const double white = (static_cast<double>((seed >> 1) & 0x7fffffffU) / 1073741824.0) - 1.0;
+            probeLP = (probeLP * 0.94) + (white * 0.06);
+            const double input = juce::jlimit(-0.35, 0.35, (white * 0.16) + (probeLP * 0.34));
+            double outL = input;
+            double outR = input;
+
+            if (eqMorph)
+            {
+                processEqMorph(outL, outR, estA, trimLinear, drive, stageL, stageR);
+            }
+            else if (analog)
+            {
+                processAnalog(outL, outR, type, analogCascade, analogG, eqQScale, wetVal);
+            }
+            else
+            {
+                double stageDryL = outL;
+                double stageDryR = outR;
+                processStandard(outL, outR, stageDryL, stageDryR,
+                    estA, estB, estC, estD, clipFactor, useClip, wetVal);
+            }
+
+            if (n >= warmupSamples)
+            {
+                inputEnergy += input * input;
+                outputEnergy += 0.5 * ((outL * outL) + (outR * outR));
+            }
+        }
+
+        const double rawMakeup = std::sqrt((inputEnergy + eps) / (outputEnergy + eps));
+        return juce::jlimit(0.5, 2.0, std::pow(rawMakeup, 0.6));
+    };
+
     // Opamp stage lambda
     auto processOpamp = [&](double& smpL, double& smpR, double outTrimVal,
                             double& iirL, double& iirR,
@@ -729,6 +1024,48 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         }
     };
 
+    auto updateLevelComp = [&](FilterType type,
+                               bool enabled,
+                               double cutoffNorm,
+                               double eqQScale,
+                               double wetVal,
+                               int& cachedType,
+                               bool& cachedEnabled,
+                               double& cachedCutoff,
+                               double& cachedResonance,
+                               double& cachedWet,
+                               double currentLevelComp) {
+        constexpr double cutoffTolerance = 0.01;
+        constexpr double resonanceTolerance = 0.02;
+        constexpr double wetTolerance = 0.02;
+
+        const bool needsRefresh =
+            cachedType != static_cast<int>(type) ||
+            cachedEnabled != enabled ||
+            fabs(cachedCutoff - cutoffNorm) > cutoffTolerance ||
+            fabs(cachedResonance - eqQScale) > resonanceTolerance ||
+            fabs(cachedWet - wetVal) > wetTolerance;
+
+        if (!needsRefresh)
+            return currentLevelComp;
+
+        cachedType = static_cast<int>(type);
+        cachedEnabled = enabled;
+        cachedCutoff = cutoffNorm;
+        cachedResonance = eqQScale;
+        cachedWet = wetVal;
+        return estimateFilterMakeup(type, enabled, cutoffNorm, eqQScale, wetVal);
+    };
+
+    const double desiredLevelCompA = updateLevelComp(filterTypeA, filterAEnabled, (double)B, eqQScaleA, wetB,
+        levelCompTypeA, levelCompEnabledA, levelCompCutoffA, levelCompResonanceA, levelCompWetA, levelCompA_B);
+    const double desiredLevelCompB = updateLevelComp(filterTypeB, filterBEnabled, (double)B, eqQScaleB, wetB2,
+        levelCompTypeB, levelCompEnabledB, levelCompCutoffB, levelCompResonanceB, levelCompWetB, levelCompB_B);
+    levelCompA_A = levelCompA_B;
+    levelCompA_B = desiredLevelCompA;
+    levelCompB_A = levelCompB_B;
+    levelCompB_B = desiredLevelCompB;
+
     // Get channel pointers
     float* channelL = buffer.getWritePointer(0);
     float* channelR = buffer.getWritePointer(1);
@@ -765,6 +1102,13 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         double eqDriveBActive = eqDriveBVal;
         double eqQScaleAActive = (eqQScaleA_A * interp) + (eqQScaleA_B * (1.0 - interp));
         double eqQScaleBActive = (eqQScaleB_A * interp) + (eqQScaleB_B * (1.0 - interp));
+        double levelCompAActive = (levelCompA_A * interp) + (levelCompA_B * (1.0 - interp));
+        double levelCompBActive = (levelCompB_A * interp) + (levelCompB_B * (1.0 - interp));
+        double envAmountActive = (envAmountA * interp) + (envAmountB * (1.0 - interp));
+        double envAttackActive = (envAttackA * interp) + (envAttackB * (1.0 - interp));
+        double envReleaseActive = (envReleaseA * interp) + (envReleaseB * (1.0 - interp));
+        double envSensitivityActive = (envSensitivityA * interp) + (envSensitivityB * (1.0 - interp));
+        double envShapeActive = (envShapeA * interp) + (envShapeB * (1.0 - interp));
 
         double smoothedB = freqSmoothEnabled
             ? ((freqA * interp) + (freqB * (1.0 - interp)))
@@ -774,13 +1118,15 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         double smoothedClipA = clipFactorA;
         double smoothedClipB = clipFactorB;
         if (freqSmoothEnabled) {
-            switch (filterTypeA) {
-                case Lowpass:  smoothedClipA = 1.212 - ((1.0 - smoothedB) * 0.496); break;
-                case Bandpass: smoothedClipA = 1.0 - ((1.0 - smoothedB) * 0.304); break;
-                case Notch:    smoothedClipA = 0.91 - ((1.0 - smoothedB) * 0.15); break;
-                default: break;
+            if (filterAEnabled) {
+                switch (filterTypeA) {
+                    case Lowpass:  smoothedClipA = 1.212 - ((1.0 - smoothedB) * 0.496); break;
+                    case Bandpass: smoothedClipA = 1.0 - ((1.0 - smoothedB) * 0.304); break;
+                    case Notch:    smoothedClipA = 0.91 - ((1.0 - smoothedB) * 0.15); break;
+                    default: break;
+                }
             }
-            if (morphEnabled) {
+            if (filterBEnabled) {
                 switch (filterTypeB) {
                     case Lowpass:  smoothedClipB = 1.212 - ((1.0 - smoothedB) * 0.496); break;
                     case Bandpass: smoothedClipB = 1.0 - ((1.0 - smoothedB) * 0.304); break;
@@ -800,71 +1146,136 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         if (inputSampleR > 1.0) inputSampleR = 1.0;
         if (inputSampleR < -1.0) inputSampleR = -1.0;
 
-        double trim = freqSmoothEnabled
-            ? (trimOld * interp + trimNew * (1.0 - interp))
-            : trimNew;
-        inputSampleL *= trim;
-        inputSampleR *= trim;
+        // Modulation sources
+        const double envSensitivity = envSensitivityFromNormalized(envSensitivityActive);
+        const double peakDetector = juce::jlimit(0.0, 1.0,
+            juce::jmax(std::abs(inputSampleL), std::abs(inputSampleR)) * envSensitivity);
+        const double rmsDetector = juce::jlimit(0.0, 1.0,
+            std::sqrt(0.5 * ((inputSampleL * inputSampleL) + (inputSampleR * inputSampleR))) * envSensitivity);
+        const double envAttackCoeff = envCoeffFromMs(envAttackMsFromNormalized(envAttackActive), sr);
+        const double envReleaseCoeff = envCoeffFromMs(envReleaseMsFromNormalized(envReleaseActive), sr);
+        double envInput = 0.0;
 
-        // LFO modulation
+        switch (envMode)
+        {
+            case EnvPeak:
+                envInput = std::sqrt(peakDetector);
+                break;
+
+            case EnvRms:
+                envInput = std::sqrt(rmsDetector);
+                break;
+
+            case EnvPunch:
+            {
+                const double transientBoost = juce::jmax(0.0, peakDetector - envPrevDetector);
+                envInput = juce::jlimit(0.0, 1.0, std::sqrt(peakDetector) + (transientBoost * 1.75));
+                break;
+            }
+
+            case EnvAr:
+            {
+                constexpr double triggerThreshold = 0.08;
+                constexpr double triggerDelta = 0.03;
+                const bool triggered = peakDetector > triggerThreshold
+                    && (peakDetector - envPrevDetector) > triggerDelta;
+
+                if (triggered)
+                    envArAttacking = true;
+
+                const double arTarget = envArAttacking ? 1.0 : 0.0;
+                const double arCoeff = envArAttacking ? envAttackCoeff : envReleaseCoeff;
+                envArValue = arTarget + (arCoeff * (envArValue - arTarget));
+
+                if (envArAttacking && envArValue > 0.995)
+                    envArAttacking = false;
+
+                envInput = envArValue;
+                break;
+            }
+
+            case EnvelopeModeCount:
+                envInput = std::sqrt(peakDetector);
+                break;
+        }
+
+        envPrevDetector = peakDetector;
+
+        if (envMode != EnvAr)
+        {
+            const double envCoeff = envInput > envFollower ? envAttackCoeff : envReleaseCoeff;
+            envFollower = envInput + (envCoeff * (envFollower - envInput));
+        }
+        else
+        {
+            envFollower = envInput;
+        }
+
+        const double envModValue = applyEnvShape(envFollower, envShapeActive);
+
         double lfoVal = sin(lfoPhase * 2.0 * juce::MathConstants<double>::pi);
         lfoPhase += lfoPhaseInc;
         if (lfoPhase >= 1.0) lfoPhase -= 1.0;
 
-        bool lfoModCutoff = (lfoTarget == 0 || lfoTarget == 2); // Cutoff or Both
-        bool lfoModMorph  = (lfoTarget == 1 || lfoTarget == 2); // Morph or Both
+        const bool lfoModCutoff = (lfoTarget == 0 || lfoTarget == 2); // Cutoff or Both
+        const bool lfoModMorph  = (lfoTarget == 1 || lfoTarget == 2); // Morph or Both
+        const bool envModCutoff = std::abs(envAmountActive) > 0.001;
+        double activeCutoffNorm = smoothedB;
 
         // Apply LFO to morph
         double modulatedMorph = morphAmount;
-        if (lfoDepth > 0.0f && lfoModMorph && morphEnabled) {
+        if (lfoDepth > 0.0f && lfoModMorph && morphActive) {
             modulatedMorph = morphAmount + lfoVal * (double)lfoDepth * 0.5;
             modulatedMorph = juce::jlimit(0.0, 1.0, modulatedMorph);
         }
 
-        // Apply LFO to cutoff
+        // Apply LFO and envelope follower to cutoff
         if (lfoDepth > 0.0f && lfoModCutoff)
+            activeCutoffNorm += lfoVal * (double)lfoDepth * 0.5;
+
+        if (envModCutoff)
         {
-            double modulatedB = smoothedB + lfoVal * (double)lfoDepth * 0.5;
-            modulatedB = juce::jlimit(0.0, 1.0, modulatedB);
+            if (envAmountActive >= 0.0)
+                activeCutoffNorm += (envModValue * envAmountActive) * (1.0 - activeCutoffNorm);
+            else
+                activeCutoffNorm += (envModValue * envAmountActive) * activeCutoffNorm;
+        }
 
-            // Recompute coefficients for filter A at modulated frequency
-            computePerSampleCoeffs(filterTypeA, modulatedB, eqQScaleAActive, biquadA, eqTrimAActive, eqDriveAActive);
+        activeCutoffNorm = juce::jlimit(0.0, 1.0, activeCutoffNorm);
 
-            if (morphCoefficientBlend) {
-                // Also recompute filter B coefficients at modulated frequency
-                computePerSampleCoeffs(filterTypeB, modulatedB, eqQScaleBActive, biquadA2, eqTrimBActive, eqDriveBActive);
-            }
+        if (freqSmoothEnabled || (lfoDepth > 0.0f && lfoModCutoff) || envModCutoff)
+        {
+            // Per-sample coefficient recomputation for smoothed or modulated cutoff
+            if (filterAEnabled && !filterAIsAnalog)
+                computePerSampleCoeffs(filterTypeA, activeCutoffNorm, eqQScaleAActive, biquadA, eqTrimAActive, eqDriveAActive);
 
-            if (!morphCoefficientBlend) {
-                // Copy to cascade stages when not blending
+            if (filterBEnabled && !filterBIsAnalog)
+                computePerSampleCoeffs(filterTypeB, activeCutoffNorm, eqQScaleBActive, biquadA2, eqTrimBActive, eqDriveBActive);
+
+            if (filterAEnabled && !filterAIsAnalog && !morphCoefficientBlend)
+            {
                 for (int x = 0; x < 7; x++) { biquadD[x] = biquadC[x] = biquadB[x] = biquadA[x]; }
             }
-        }
-        else if (freqSmoothEnabled && (lfoDepth <= 0.0f || !lfoModCutoff))
-        {
-            // Frequency smoothing: per-sample coefficient recomputation at smoothed frequency
-            computePerSampleCoeffs(filterTypeA, smoothedB, eqQScaleAActive, biquadA, eqTrimAActive, eqDriveAActive);
 
-            if (morphCoefficientBlend) {
-                computePerSampleCoeffs(filterTypeB, smoothedB, eqQScaleBActive, biquadA2, eqTrimBActive, eqDriveBActive);
+            if (filterBEnabled && !filterBIsAnalog)
+            {
+                for (int x = 0; x < 7; x++) { biquadD2[x] = biquadC2[x] = biquadB2[x] = biquadA2[x]; }
             }
-
-            if (!morphCoefficientBlend) {
+        }
+        else
+        {
+            // No cutoff modulation: use per-block interpolation
+            if (filterAEnabled && !filterAIsAnalog) {
+                biquadA[biq_a0] = (biquadA[biq_aA0] * interp) + (biquadA[biq_aB0] * (1.0 - interp));
+                biquadA[biq_a1] = (biquadA[biq_aA1] * interp) + (biquadA[biq_aB1] * (1.0 - interp));
+                biquadA[biq_a2] = (biquadA[biq_aA2] * interp) + (biquadA[biq_aB2] * (1.0 - interp));
+                biquadA[biq_b1] = (biquadA[biq_bA1] * interp) + (biquadA[biq_bB1] * (1.0 - interp));
+                biquadA[biq_b2] = (biquadA[biq_bA2] * interp) + (biquadA[biq_bB2] * (1.0 - interp));
                 for (int x = 0; x < 7; x++) { biquadD[x] = biquadC[x] = biquadB[x] = biquadA[x]; }
             }
-        }
-        else if (lfoDepth <= 0.0f || !lfoModCutoff)
-        {
-            // No LFO cutoff modulation: use per-block interpolation for primary
-            biquadA[biq_a0] = (biquadA[biq_aA0] * interp) + (biquadA[biq_aB0] * (1.0 - interp));
-            biquadA[biq_a1] = (biquadA[biq_aA1] * interp) + (biquadA[biq_aB1] * (1.0 - interp));
-            biquadA[biq_a2] = (biquadA[biq_aA2] * interp) + (biquadA[biq_aB2] * (1.0 - interp));
-            biquadA[biq_b1] = (biquadA[biq_bA1] * interp) + (biquadA[biq_bB1] * (1.0 - interp));
-            biquadA[biq_b2] = (biquadA[biq_bA2] * interp) + (biquadA[biq_bB2] * (1.0 - interp));
-            for (int x = 0; x < 7; x++) { biquadD[x] = biquadC[x] = biquadB[x] = biquadA[x]; }
 
             // Interpolate second set too
-            if (morphEnabled) {
+            if (filterBEnabled && !filterBIsAnalog) {
                 biquadA2[biq_a0] = (biquadA2[biq_aA0] * interp) + (biquadA2[biq_aB0] * (1.0 - interp));
                 biquadA2[biq_a1] = (biquadA2[biq_aA1] * interp) + (biquadA2[biq_aB1] * (1.0 - interp));
                 biquadA2[biq_a2] = (biquadA2[biq_aA2] * interp) + (biquadA2[biq_aB2] * (1.0 - interp));
@@ -874,14 +1285,119 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             }
         }
 
+        const double analogG = (filterAIsAnalog || filterBIsAnalog)
+            ? zfilter::analog::gFromCutoffHz(zfilter::analog::cutoffNormToHz(activeCutoffNorm, sr), sr)
+            : 0.0;
+
+        double trim = freqSmoothEnabled
+            ? (trimOld * interp + trimNew * (1.0 - interp))
+            : trimNew;
+
+        if (anyEqMorphInPath)
+        {
+            const auto eqHotCutoff = zEqHighCutoffHotness(activeCutoffNorm);
+            if (eqHotCutoff > 0.0)
+            {
+                trim = juce::jmin(trim, 1.35 - (0.35 * eqHotCutoff));
+                const auto eqHeadroom = juce::Decibels::decibelsToGain(-8.0 * eqHotCutoff);
+                inputSampleL *= eqHeadroom;
+                inputSampleR *= eqHeadroom;
+            }
+        }
+
+        inputSampleL *= trim;
+        inputSampleR *= trim;
+
         // Compute first-stage wet for overall dry blend
         double aWet = 1.0;
-        { double tmpWet = wetAVal * 4.0; if (tmpWet < 1.0) aWet = tmpWet; }
+        if (filterAEnabled)
+        {
+            const double tmpWet = wetAVal * 4.0;
+            if (tmpWet < 1.0)
+                aWet = tmpWet;
+        }
 
-        const bool eqEqCrossfade = morphEnabled && filterAIsEqMorph && filterBIsEqMorph;
+        double bWetOverall = 1.0;
+        if (filterBEnabled)
+        {
+            const double tmpWet = wetBVal * 4.0;
+            if (tmpWet < 1.0)
+                bWetOverall = tmpWet;
+        }
+
+        auto applyOverallWetBlend = [](double& smpL, double& smpR, double wet, double dryL, double dryR)
+        {
+            if (wet != 1.0)
+            {
+                smpL = (smpL * wet) + (dryL * (1.0 - wet));
+                smpR = (smpR * wet) + (dryR * (1.0 - wet));
+            }
+        };
+
+        auto renderFilterPath = [&](double& outL, double& outR,
+                                    FilterType type,
+                                    bool isEqMorph,
+                                    bool isAnalog,
+                                    double* bqA_arr,
+                                    double* bqB_arr,
+                                    double* bqC_arr,
+                                    double* bqD_arr,
+                                    zfilter::analog::Cascade& analogCascade,
+                                    double eqTrimLinear,
+                                    double eqDrive,
+                                    aw::ZStaging& stageL,
+                                    aw::ZStaging& stageR,
+                                    double clipFactor,
+                                    bool useClip,
+                                    double wetVal,
+                                    double pathMakeup,
+                                    double overallWet,
+                                    double analogResonance) {
+            if (isEqMorph)
+            {
+                processEqMorph(outL, outR, bqA_arr, eqTrimLinear, eqDrive, stageL, stageR);
+                if (pathMakeup != 1.0)
+                {
+                    outL *= pathMakeup;
+                    outR *= pathMakeup;
+                }
+                return;
+            }
+
+            const double dryL = outL;
+            const double dryR = outR;
+
+            if (isAnalog)
+            {
+                processAnalog(outL, outR, type, analogCascade, analogG, analogResonance, wetVal);
+            }
+            else
+            {
+                double stageDryL = outL;
+                double stageDryR = outR;
+                processStandard(outL, outR, stageDryL, stageDryR,
+                    bqA_arr, bqB_arr, bqC_arr, bqD_arr, clipFactor, useClip, wetVal);
+            }
+
+            if (pathMakeup != 1.0)
+            {
+                outL *= pathMakeup;
+                outR *= pathMakeup;
+            }
+
+            applyOverallWetBlend(outL, outR, overallWet, dryL, dryR);
+        };
+
+        const bool morphOutputCrossfade = morphActive
+            && ((filterAIsEqMorph && filterBIsEqMorph) || filterAIsAnalog || filterBIsAnalog);
+        const bool runSerialAB = !morphActive && filterAEnabled && filterBEnabled;
+
+        bool shouldProcessOpamp = filterAEnabled || filterBEnabled;
+        bool applyPostOpampWetBlend = false;
+        double postOpampWet = 1.0;
 
         // === MORPH PROCESSING ===
-        if (eqEqCrossfade)
+        if (morphOutputCrossfade)
         {
             const auto m = juce::jlimit(0.0, 1.0, modulatedMorph);
             const auto gainA = std::cos(m * juce::MathConstants<double>::halfPi);
@@ -892,8 +1408,16 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             auto outBL = inputSampleL;
             auto outBR = inputSampleR;
 
-            processEqMorph(outAL, outAR, biquadA, eqTrimAActive, eqDriveAActive, eqStageAL, eqStageAR);
-            processEqMorph(outBL, outBR, biquadA2, eqTrimBActive, eqDriveBActive, eqStageBL, eqStageBR);
+            renderFilterPath(outAL, outAR,
+                filterTypeA, filterAIsEqMorph, filterAIsAnalog,
+                biquadA, biquadB, biquadC, biquadD, analogCascadeA,
+                eqTrimAActive, eqDriveAActive, eqStageAL, eqStageAR,
+                smoothedClipA, useClipA, wetAVal, levelCompAActive, aWet, eqQScaleAActive);
+            renderFilterPath(outBL, outBR,
+                filterTypeB, filterBIsEqMorph, filterBIsAnalog,
+                biquadA2, biquadB2, biquadC2, biquadD2, analogCascadeB,
+                eqTrimBActive, eqDriveBActive, eqStageBL, eqStageBR,
+                smoothedClipB, useClipB, wetBVal, levelCompBActive, bWetOverall, eqQScaleBActive);
 
             inputSampleL = (outAL * gainA) + (outBL * gainB);
             inputSampleR = (outAR * gainA) + (outBR * gainB);
@@ -986,6 +1510,7 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             bool blendUseClip = useClipA || useClipB;
             double blendEqTrim = eqTrimAActive * (1.0 - m) + eqTrimBActive * m;
             double blendEqDrive = eqDriveAActive * (1.0 - m) + eqDriveBActive * m;
+            double blendLevelComp = levelCompAActive * (1.0 - m) + levelCompBActive * m;
 
             inputSampleL = eqStageMorphL.processPre(inputSampleL, blendEqDrive);
             inputSampleR = eqStageMorphR.processPre(inputSampleR, blendEqDrive);
@@ -999,27 +1524,117 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             }
             inputSampleL = eqStageMorphL.processPost(inputSampleL, blendEqDrive);
             inputSampleR = eqStageMorphR.processPost(inputSampleR, blendEqDrive);
+            if (blendLevelComp != 1.0)
+            {
+                inputSampleL *= blendLevelComp;
+                inputSampleR *= blendLevelComp;
+            }
+            applyPostOpampWetBlend = true;
+            postOpampWet = aWet;
+        }
+        else if (runSerialAB)
+        {
+            renderFilterPath(inputSampleL, inputSampleR,
+                filterTypeA, filterAIsEqMorph, filterAIsAnalog,
+                biquadA, biquadB, biquadC, biquadD, analogCascadeA,
+                eqTrimAActive, eqDriveAActive, eqStageAL, eqStageAR,
+                smoothedClipA, useClipA, wetAVal, levelCompAActive, aWet, eqQScaleAActive);
+            renderFilterPath(inputSampleL, inputSampleR,
+                filterTypeB, filterBIsEqMorph, filterBIsAnalog,
+                biquadA2, biquadB2, biquadC2, biquadD2, analogCascadeB,
+                eqTrimBActive, eqDriveBActive, eqStageBL, eqStageBR,
+                smoothedClipB, useClipB, wetBVal, levelCompBActive, bWetOverall, eqQScaleBActive);
         }
         else
         {
-            if (filterAIsEqMorph)
+            if (filterAEnabled)
             {
-                processEqMorph(inputSampleL, inputSampleR, biquadA, eqTrimAActive, eqDriveAActive, eqStageAL, eqStageAR);
+                if (filterAIsEqMorph)
+                {
+                    processEqMorph(inputSampleL, inputSampleR, biquadA, eqTrimAActive, eqDriveAActive, eqStageAL, eqStageAR);
+                    if (levelCompAActive != 1.0)
+                    {
+                        inputSampleL *= levelCompAActive;
+                        inputSampleR *= levelCompAActive;
+                    }
+                }
+                else if (filterAIsAnalog)
+                {
+                    processAnalog(inputSampleL, inputSampleR, filterTypeA, analogCascadeA, analogG, eqQScaleAActive, wetAVal);
+                    if (levelCompAActive != 1.0)
+                    {
+                        inputSampleL *= levelCompAActive;
+                        inputSampleR *= levelCompAActive;
+                    }
+                    applyPostOpampWetBlend = true;
+                    postOpampWet = aWet;
+                }
+                else
+                {
+                    processStandard(inputSampleL, inputSampleR, drySampleL, drySampleR,
+                        biquadA, biquadB, biquadC, biquadD, smoothedClipA, useClipA, wetAVal);
+                    if (levelCompAActive != 1.0)
+                    {
+                        inputSampleL *= levelCompAActive;
+                        inputSampleR *= levelCompAActive;
+                    }
+                    applyPostOpampWetBlend = true;
+                    postOpampWet = aWet;
+                }
+            }
+            else if (filterBEnabled)
+            {
+                if (filterBIsEqMorph)
+                {
+                    processEqMorph(inputSampleL, inputSampleR, biquadA2, eqTrimBActive, eqDriveBActive, eqStageBL, eqStageBR);
+                    if (levelCompBActive != 1.0)
+                    {
+                        inputSampleL *= levelCompBActive;
+                        inputSampleR *= levelCompBActive;
+                    }
+                }
+                else if (filterBIsAnalog)
+                {
+                    processAnalog(inputSampleL, inputSampleR, filterTypeB, analogCascadeB, analogG, eqQScaleBActive, wetBVal);
+                    if (levelCompBActive != 1.0)
+                    {
+                        inputSampleL *= levelCompBActive;
+                        inputSampleR *= levelCompBActive;
+                    }
+                    applyPostOpampWetBlend = true;
+                    postOpampWet = bWetOverall;
+                }
+                else
+                {
+                    processStandard(inputSampleL, inputSampleR, drySampleL, drySampleR,
+                        biquadA2, biquadB2, biquadC2, biquadD2, smoothedClipB, useClipB, wetBVal);
+                    if (levelCompBActive != 1.0)
+                    {
+                        inputSampleL *= levelCompBActive;
+                        inputSampleR *= levelCompBActive;
+                    }
+                    applyPostOpampWetBlend = true;
+                    postOpampWet = bWetOverall;
+                }
             }
             else
             {
-                processStandard(inputSampleL, inputSampleR, drySampleL, drySampleR,
-                    biquadA, biquadB, biquadC, biquadD, smoothedClipA, useClipA, wetAVal);
+                shouldProcessOpamp = false;
+                inputSampleL = overallDrySampleL;
+                inputSampleR = overallDrySampleR;
             }
         }
 
-        // Opamp stage (always uses primary opamp state)
-        processOpamp(inputSampleL, inputSampleR, outTrim,
-                     iirSampleAL, iirSampleAR, fixA, fixB);
+        if (shouldProcessOpamp)
+        {
+            // Opamp stage (always uses primary opamp state)
+            processOpamp(inputSampleL, inputSampleR, outTrim,
+                         iirSampleAL, iirSampleAR, fixA, fixB);
+        }
 
-        if (aWet != 1.0) {
-            inputSampleL = (inputSampleL * aWet) + (overallDrySampleL * (1.0 - aWet));
-            inputSampleR = (inputSampleR * aWet) + (overallDrySampleR * (1.0 - aWet));
+        if (applyPostOpampWetBlend)
+        {
+            applyOverallWetBlend(inputSampleL, inputSampleR, postOpampWet, overallDrySampleL, overallDrySampleR);
         }
 
         // Dry/wet mix blend

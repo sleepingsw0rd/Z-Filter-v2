@@ -4,6 +4,7 @@
 #include <juce_dsp/juce_dsp.h>
 #include "EQMorph/ZFilter_EQMorphPresetTable.h"
 #include "EQMorph/ZLowpass2_Staging.h"
+#include "Shared/AnalogSvf.h"
 
 //==============================================================================
 // Z-Filter: Combined Airwindows filter plugin
@@ -66,13 +67,29 @@ public:
         EQSlot6,
         EQSlot7,
         EQSlot8,
+        AnalogLowpass,
+        AnalogHighpass,
+        AnalogBandpass,
+        AnalogNotch,
         FilterTypeCount
+    };
+
+    enum EnvelopeMode
+    {
+        EnvPeak = 0,
+        EnvRms,
+        EnvPunch,
+        EnvAr,
+        EnvelopeModeCount
     };
 
     static juce::StringArray getFilterTypeChoiceNames();
     static juce::String getFilterTypeShortName(FilterType type);
     static juce::String getFilterTypeDisplayName(FilterType type);
+    static juce::StringArray getEnvelopeModeChoiceNames();
+    static juce::String getEnvelopeModeShortName(EnvelopeMode mode);
     static bool isEqMorphType(FilterType type) noexcept;
+    static bool isAnalogType(FilterType type) noexcept;
     static int eqSlotIndexForType(FilterType type) noexcept;
     static const ZEqMorphPreset& getEqMorphPreset(FilterType type) noexcept;
 
@@ -129,6 +146,18 @@ private:
     double eqTrimB_A = 1.0, eqTrimB_B = 1.0;
     double eqDriveA_A = 0.0, eqDriveA_B = 0.0;
     double eqDriveB_A = 0.0, eqDriveB_B = 0.0;
+    double levelCompA_A = 1.0, levelCompA_B = 1.0;
+    double levelCompB_A = 1.0, levelCompB_B = 1.0;
+    double envAmountA = 0.0, envAmountB = 0.0;
+    double envAttackA = 0.0, envAttackB = 0.0;
+    double envReleaseA = 0.0, envReleaseB = 0.0;
+    double envSensitivityA = 0.5, envSensitivityB = 0.5;
+    double envShapeA = 0.5, envShapeB = 0.5;
+    int levelCompTypeA = -1, levelCompTypeB = -1;
+    bool levelCompEnabledA = false, levelCompEnabledB = false;
+    double levelCompCutoffA = -1.0, levelCompCutoffB = -1.0;
+    double levelCompResonanceA = -1.0, levelCompResonanceB = -1.0;
+    double levelCompWetA = -1.0, levelCompWetB = -1.0;
 
     // Morph smoothing state
     double morphA = 0.0, morphB = 0.0;
@@ -138,6 +167,10 @@ private:
 
     // LFO state
     double lfoPhase = 0.0;
+    double envFollower = 0.0;
+    double envPrevDetector = 0.0;
+    double envArValue = 0.0;
+    bool envArAttacking = false;
 
     // Dither state
     uint32_t fpdL = 1, fpdR = 1;
@@ -148,6 +181,8 @@ private:
     aw::ZStaging eqStageBR;
     aw::ZStaging eqStageMorphL;
     aw::ZStaging eqStageMorphR;
+    zfilter::analog::Cascade analogCascadeA;
+    zfilter::analog::Cascade analogCascadeB;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ZFilterProcessor)
 };

@@ -13,7 +13,7 @@ public:
 
 private:
     static constexpr int kRows = 4;
-    static constexpr int kCols = 24;
+    static constexpr int kCols = 31;
     static constexpr int kCharW = 5;
     static constexpr int kCharH = 7;
 
@@ -45,12 +45,19 @@ private:
     DotMatrixLCD lcd;
 
     KnobComponent frequencyKnob { KnobComponent::Large };
+    KnobComponent filterAKnob { KnobComponent::Small };
     KnobComponent resonanceKnob { KnobComponent::Small };
     KnobComponent eqQAKnob { KnobComponent::Small };
+    KnobComponent filterBKnob { KnobComponent::Small };
     KnobComponent eqQBKnob { KnobComponent::Small };
     KnobComponent outputKnob { KnobComponent::Small };
     KnobComponent mixKnob { KnobComponent::Small };
     KnobComponent inputKnob { KnobComponent::Small };
+    KnobComponent envAmountKnob { KnobComponent::Small };
+    KnobComponent envAttackKnob { KnobComponent::Small };
+    KnobComponent envReleaseKnob { KnobComponent::Small };
+    KnobComponent envSensitivityKnob { KnobComponent::Small };
+    KnobComponent envShapeKnob { KnobComponent::Small };
     KnobComponent lfoSpeedKnob { KnobComponent::Small };
     KnobComponent lfoDepthKnob { KnobComponent::Small };
 
@@ -59,9 +66,8 @@ private:
     RoundButtonComponent zOutBtn;
 
     RoundButtonComponent morphEnableBtn;
-    RoundButtonComponent filterABtn;
-    RoundButtonComponent filterBBtn;
     KnobComponent morphKnob { KnobComponent::Small };
+    RoundButtonComponent envModeBtn;
     RoundButtonComponent lfoTargetBtn;
     CircleButtonComponent smooth1Btn;
     CircleButtonComponent smooth2Btn;
@@ -82,11 +88,20 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> mixAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> inputAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> envAmountAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> envAttackAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> envReleaseAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> envSensitivityAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> envShapeAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> lfoSpeedAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> lfoDepthAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> morphAttachment;
 
+    void applyFilterSelectorChange(bool isA, double knobValue);
+    double getFilterSelectorValue(bool enabled, int typeIndex) const;
     void updateDisplay();
+
+    bool syncingFilterSelectors = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ZFilterEditor)
 };
