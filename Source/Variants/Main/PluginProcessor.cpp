@@ -16,6 +16,12 @@ double eqQScaleFromNormalized(double normalized) noexcept
     return std::pow(64.0, juce::jlimit(0.0, 1.0, normalized) - 0.5);
 }
 
+double eqHighCutoffHotness(double cutoffNorm) noexcept
+{
+    const auto x = juce::jlimit(0.0, 1.0, (cutoffNorm - 0.70) / 0.30);
+    return x * x * (3.0 - (2.0 * x));
+}
+
 double envAttackMsFromNormalized(double normalized) noexcept
 {
     return 2.0 * std::pow(500.0, juce::jlimit(0.0, 1.0, normalized));
@@ -1295,7 +1301,7 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
 
         if (anyEqMorphInPath)
         {
-            const auto eqHotCutoff = zEqHighCutoffHotness(activeCutoffNorm);
+            const auto eqHotCutoff = eqHighCutoffHotness(activeCutoffNorm);
             if (eqHotCutoff > 0.0)
             {
                 trim = juce::jmin(trim, 1.35 - (0.35 * eqHotCutoff));
