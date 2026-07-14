@@ -9,7 +9,9 @@ on:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    # Pin the release compiler: floating-point DSP fingerprints and binaries must
+    # not change when GitHub advances the windows-latest image/toolchain.
+    runs-on: windows-2022
 
     steps:
       - name: Checkout

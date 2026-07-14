@@ -14,7 +14,7 @@ Z-Filter v2 is buildable and its last released source, v2.1.1, is now the canoni
 
 ## Known gaps
 
-- CI and packaged releases currently target Windows only.
+- CI and packaged releases currently target Windows only. The runner is pinned to Windows Server 2022/Visual Studio 2022 so compiler-image drift cannot silently change DSP output or release binaries.
 - Visual behavior and real DAW workflows still require manual testing; there is no screenshot or host-integration regression suite.
 - The large variant-specific stereo DSP routines remain intentionally conservative. Their host boundary and parameter capture are separated, but filter-algorithm extraction should continue only behind exact regression tests.
 - The project itself does not yet declare a license. Airwindows-derived DSP notices are documented in `THIRD_PARTY_NOTICES.md`, but the maintainer must choose the license for Z-Filter's original code and assets.

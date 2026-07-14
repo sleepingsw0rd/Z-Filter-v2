@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   release-windows:
-    runs-on: windows-latest
+    # Keep release binaries on the same compiler used by CI and v2.1.1.
+    runs-on: windows-2022
 
     steps:
       - name: Checkout

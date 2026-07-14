@@ -28,6 +28,8 @@
 7. Create and push a tag named `vX.Y.Z` from a commit already verified on `main`.
 8. Let GitHub Actions build, test, validate, package, checksum, and publish the release.
 
+CI and release jobs are pinned to the `windows-2022` runner because exact DSP fingerprints and distributable binaries must use the same MSVC generation as the v2.1.1 baseline.
+
 Rules:
 
 - Do not commit built `.vst3` files.
