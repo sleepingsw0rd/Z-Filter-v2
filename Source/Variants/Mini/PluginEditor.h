@@ -1,30 +1,8 @@
 #pragma once
 
 #include "PluginProcessor.h"
+#include "Shared/DotMatrixLCD.h"
 #include "Shared/UiPrimitives.h"
-
-class DotMatrixLCD : public juce::Component
-{
-public:
-    DotMatrixLCD();
-
-    void setText(int row, const juce::String& text);
-    void paint(juce::Graphics& g) override;
-
-private:
-    static constexpr int kRows = 4;
-    static constexpr int kCols = 16;
-    static constexpr int kCharW = 5;
-    static constexpr int kCharH = 7;
-
-    juce::String rows[kRows];
-    bool dirty = true;
-
-    static const uint8_t font5x7[];
-    void drawChar(juce::Graphics& g, char ch, float x, float y, float dotSize, float dotPitch) const;
-
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DotMatrixLCD)
-};
 
 class ZFilterMiniEditor : public juce::AudioProcessorEditor,
                           private juce::Timer
@@ -42,7 +20,7 @@ private:
     ZFilterMiniProcessor& processorRef;
 
     juce::Image backgroundImage;
-    DotMatrixLCD lcd;
+    DotMatrixLCD lcd { 16 };
 
     KnobComponent frequencyKnob { KnobComponent::Large };
     KnobComponent polesKnob { KnobComponent::Small };

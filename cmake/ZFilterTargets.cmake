@@ -36,6 +36,7 @@ function(zfilter_add_variant_plugin)
         PRIVATE
             "${ZF_SOURCE_DIR}/PluginProcessor.cpp"
             "${ZF_SOURCE_DIR}/PluginEditor.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Source/Shared/DotMatrixLCD.cpp"
             ${ZF_SOURCES}
     )
 
