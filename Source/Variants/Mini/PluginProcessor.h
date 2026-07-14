@@ -38,6 +38,7 @@ public:
 
 private:
     juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    void processStereoBlock(juce::AudioBuffer<float>& buffer);
 
     // Biquad array indices (from Airwindows)
     enum {

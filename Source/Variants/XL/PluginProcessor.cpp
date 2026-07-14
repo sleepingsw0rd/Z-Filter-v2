@@ -212,6 +212,78 @@ inline EqMorphRuntime buildEqMorphRuntime(ZFilterProcessor::FilterType filterTyp
     runtime.normalizedFreq = freqHz / sampleRate;
     return runtime;
 }
+
+struct XlBlockParameters
+{
+    ZFilterProcessor::FilterType filterTypeA;
+    ZFilterProcessor::FilterType filterTypeB;
+    bool filterAEnabled;
+    bool filterBEnabled;
+    float polesA;
+    float polesB;
+    bool parallelRouting;
+    bool morphEnabled;
+    float morph;
+    float morphLfoSpeed;
+    float morphLfoDepth;
+    bool morphLfoSyncEnabled;
+    bool bypassed;
+    float mix;
+    float frequency;
+    float output;
+    float input;
+    bool zOutputEnabled;
+    float lfoASpeed;
+    float lfoADepth;
+    bool lfoASyncEnabled;
+    float lfoBSpeed;
+    float lfoBDepth;
+    bool lfoBSyncEnabled;
+    bool lfoLinked;
+    bool frequencySmoothEnabled;
+    bool morphSmooth2;
+    bool morphSmooth3;
+};
+
+XlBlockParameters readBlockParameters(juce::AudioProcessorValueTreeState& apvts) noexcept
+{
+    return {
+        static_cast<ZFilterProcessor::FilterType>(juce::jlimit(
+            0,
+            static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1,
+            static_cast<int>(*apvts.getRawParameterValue("filterTypeA")))),
+        static_cast<ZFilterProcessor::FilterType>(juce::jlimit(
+            0,
+            static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1,
+            static_cast<int>(*apvts.getRawParameterValue("filterTypeB")))),
+        *apvts.getRawParameterValue("filterAEnabled") > 0.5f,
+        *apvts.getRawParameterValue("filterBEnabled") > 0.5f,
+        *apvts.getRawParameterValue("polesA"),
+        *apvts.getRawParameterValue("polesB"),
+        *apvts.getRawParameterValue("routingMode") > 0.5f,
+        *apvts.getRawParameterValue("morphEnabled") > 0.5f,
+        *apvts.getRawParameterValue("morph"),
+        *apvts.getRawParameterValue("morphLfoSpeed"),
+        *apvts.getRawParameterValue("morphLfoDepth"),
+        *apvts.getRawParameterValue("morphLfoSync") > 0.5f,
+        *apvts.getRawParameterValue("bypass") > 0.5f,
+        *apvts.getRawParameterValue("mix"),
+        *apvts.getRawParameterValue("frequency"),
+        *apvts.getRawParameterValue("output"),
+        *apvts.getRawParameterValue("input"),
+        *apvts.getRawParameterValue("zOutputStage") > 0.5f,
+        *apvts.getRawParameterValue("lfoASpeed"),
+        *apvts.getRawParameterValue("lfoADepth"),
+        *apvts.getRawParameterValue("lfoASync") > 0.5f,
+        *apvts.getRawParameterValue("lfoBSpeed"),
+        *apvts.getRawParameterValue("lfoBDepth"),
+        *apvts.getRawParameterValue("lfoBSync") > 0.5f,
+        *apvts.getRawParameterValue("lfoLink") > 0.5f,
+        *apvts.getRawParameterValue("freqSmooth") > 0.5f,
+        *apvts.getRawParameterValue("morphSmooth2") > 0.5f,
+        *apvts.getRawParameterValue("morphSmooth3") > 0.5f
+    };
+}
 } // namespace
 
 ZFilterProcessor::ZFilterProcessor()
@@ -477,37 +549,20 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
         buffer.clear(i, 0, buffer.getNumSamples());
 
-    // Read parameters
-    const auto filterTypeA = static_cast<FilterType>(juce::jlimit(0, (int)FilterTypeCount - 1,
-        (int)*apvts.getRawParameterValue("filterTypeA")));
-    const auto filterTypeB = static_cast<FilterType>(juce::jlimit(0, (int)FilterTypeCount - 1,
-        (int)*apvts.getRawParameterValue("filterTypeB")));
-    const bool filterAOn = *apvts.getRawParameterValue("filterAEnabled") > 0.5f;
-    const bool filterBOn = *apvts.getRawParameterValue("filterBEnabled") > 0.5f;
-    const float polesAParam = *apvts.getRawParameterValue("polesA");
-    const float polesBParam = *apvts.getRawParameterValue("polesB");
-    const bool parallelRouting = *apvts.getRawParameterValue("routingMode") > 0.5f;
-    const bool morphEnabled = *apvts.getRawParameterValue("morphEnabled") > 0.5f;
-    const float morphParam = *apvts.getRawParameterValue("morph");
-    const float morphLfoSpeedParam = *apvts.getRawParameterValue("morphLfoSpeed");
-    const float morphLfoDepthParam = *apvts.getRawParameterValue("morphLfoDepth");
-    const bool morphLfoSyncEnabled = *apvts.getRawParameterValue("morphLfoSync") > 0.5f;
-    const bool bypassed = *apvts.getRawParameterValue("bypass") > 0.5f;
-    const float mixParam = *apvts.getRawParameterValue("mix");
-    const float B = *apvts.getRawParameterValue("frequency");
-    const float C = *apvts.getRawParameterValue("output");
-    const float inputGain = *apvts.getRawParameterValue("input");
-    const bool zOutEnabled = *apvts.getRawParameterValue("zOutputStage") > 0.5f;
-    const float lfoASpeedParam = *apvts.getRawParameterValue("lfoASpeed");
-    const float lfoADepth = *apvts.getRawParameterValue("lfoADepth");
-    const bool lfoASyncEnabled = *apvts.getRawParameterValue("lfoASync") > 0.5f;
-    const float lfoBSpeedParam = *apvts.getRawParameterValue("lfoBSpeed");
-    const float lfoBDepth = *apvts.getRawParameterValue("lfoBDepth");
-    const bool lfoBSyncEnabled = *apvts.getRawParameterValue("lfoBSync") > 0.5f;
-    const bool lfoLinked = *apvts.getRawParameterValue("lfoLink") > 0.5f;
-    const bool freqSmoothEnabled = *apvts.getRawParameterValue("freqSmooth") > 0.5f;
-    const bool morphSmooth2 = *apvts.getRawParameterValue("morphSmooth2") > 0.5f;
-    const bool morphSmooth3 = *apvts.getRawParameterValue("morphSmooth3") > 0.5f;
+    processStereoBlock(buffer);
+}
+
+void ZFilterProcessor::processStereoBlock(juce::AudioBuffer<float>& buffer)
+{
+
+    const auto [filterTypeA, filterTypeB, filterAOn, filterBOn,
+                polesAParam, polesBParam, parallelRouting, morphEnabled,
+                morphParam, morphLfoSpeedParam, morphLfoDepthParam,
+                morphLfoSyncEnabled, bypassed, mixParam, B, C, inputGain,
+                zOutEnabled, lfoASpeedParam, lfoADepth, lfoASyncEnabled,
+                lfoBSpeedParam, lfoBDepth, lfoBSyncEnabled, lfoLinked,
+                freqSmoothEnabled, morphSmooth2, morphSmooth3]
+        = readBlockParameters(apvts);
 
     // Morph smoothing
     morphA = morphB;

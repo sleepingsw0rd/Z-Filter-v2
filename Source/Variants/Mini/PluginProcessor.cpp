@@ -3,6 +3,35 @@
 #include "Shared/Dither.h"
 #include "Shared/VersionedState.h"
 
+namespace
+{
+struct MiniBlockParameters
+{
+    int filterType;
+    bool bypassed;
+    bool frequencySmoothEnabled;
+    float mix;
+    float input;
+    float frequency;
+    float output;
+    float poles;
+};
+
+MiniBlockParameters readBlockParameters(juce::AudioProcessorValueTreeState& apvts) noexcept
+{
+    return {
+        static_cast<int>(*apvts.getRawParameterValue("filterType")),
+        *apvts.getRawParameterValue("bypass") > 0.5f,
+        *apvts.getRawParameterValue("freqSmooth") > 0.5f,
+        *apvts.getRawParameterValue("mix"),
+        *apvts.getRawParameterValue("input"),
+        *apvts.getRawParameterValue("frequency"),
+        *apvts.getRawParameterValue("output"),
+        *apvts.getRawParameterValue("poles")
+    };
+}
+}
+
 ZFilterMiniProcessor::ZFilterMiniProcessor()
     : AudioProcessor(BusesProperties()
                      .withInput("Input", juce::AudioChannelSet::stereo(), true)
@@ -104,15 +133,14 @@ void ZFilterMiniProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
     for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
         buffer.clear(i, 0, buffer.getNumSamples());
 
-    // Read parameters
-    const int filterType = (int)*apvts.getRawParameterValue("filterType");
-    const bool bypassed = *apvts.getRawParameterValue("bypass") > 0.5f;
-    const bool freqSmoothEnabled = *apvts.getRawParameterValue("freqSmooth") > 0.5f;
-    const float mixParam = *apvts.getRawParameterValue("mix");
-    const float A = *apvts.getRawParameterValue("input");
-    const float B = *apvts.getRawParameterValue("frequency");
-    const float C = *apvts.getRawParameterValue("output");
-    const float D = *apvts.getRawParameterValue("poles");
+    processStereoBlock(buffer);
+}
+
+void ZFilterMiniProcessor::processStereoBlock(juce::AudioBuffer<float>& buffer)
+{
+
+    const auto [filterType, bypassed, freqSmoothEnabled, mixParam, A, B, C, D]
+        = readBlockParameters(apvts);
 
     freqA = freqB;
     freqB = (double)B;
