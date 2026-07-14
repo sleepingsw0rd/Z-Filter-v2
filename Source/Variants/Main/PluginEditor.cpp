@@ -2,6 +2,79 @@
 #include "BinaryData.h"
 #include "Shared/VariantSpec.h"
 
+namespace
+{
+struct InfoSection
+{
+    const char* title;
+    const char* body;
+};
+
+constexpr std::array<InfoSection, 6> infoSections {{
+    { "Usage",
+      "Start with the big Frequency knob to set cutoff, then choose a filter in slot A or B.\n\n"
+      "Run one slot by itself for a single filter sound, or enable both slots to blend two filter characters.\n\n"
+      "Typical workflow:\n"
+      "1. Pick a filter in A.\n"
+      "2. Set Frequency and Poles.\n"
+      "3. Add resonance with A Res if the type is Analog or EQ.\n"
+      "4. Bring in B and Morph if you want movement between two sounds.\n"
+      "5. Add Envelope or LFO for automatic motion.\n\n"
+      "Input feeds the processing path, Level trims the processed output, and Mix blends wet against dry." },
+
+    { "Filters",
+      "Filter A and Filter B are the two processing slots. OFF disables the slot.\n\n"
+      "LP / HP / BP / Notch are the original Airwindows Z filter types.\n"
+      "Analog LP / HP / BP / Notch are the newer analog-style multimode filters.\n"
+      "EQ1 to EQ8 load shaped Z-EQ style responses instead of the Airwindows Z filter family.\n\n"
+      "A Res and B Res only apply when the chosen type is Analog or EQ.\n"
+      "For Analog filters they act as resonance.\n"
+      "For EQ filters they scale Q and shape intensity.\n\n"
+      "Poles controls cascade depth. On the Airwindows Z filters it pushes the multi-stage slope harder. On analog filters it drives deeper stage stacking in the analog cascade." },
+
+    { "Morph",
+      "Morph only works when both A and B are active.\n\n"
+      "Morph turns the blend path on.\n"
+      "Morph Amt moves the sound between slot A and slot B.\n\n"
+      "Use it to sweep between:\n"
+      "- two Airwindows Z filters\n"
+      "- two analog filters\n"
+      "- two EQ shapes\n"
+      "- mixed families for more complex transitions\n\n"
+      "Target lets the LFO modulate cutoff, morph, or both, so morph can also become an animated tone control." },
+
+    { "Envelope",
+      "Sweep sets how much the input envelope moves the cutoff. Positive values open the filter. Negative values pull it down.\n\n"
+      "Peak follows the fastest level changes.\n"
+      "RMS follows average energy for smoother motion.\n"
+      "Punch adds extra transient emphasis for a harder quack.\n"
+      "Trigger converts the detector into a one-shot attack / decay sweep when hits cross the trigger threshold.\n\n"
+      "Attack sets how fast the sweep rises.\n"
+      "Release sets how fast follower modes fall back.\n"
+      "Decay sets how fast Trigger mode falls after opening.\n"
+      "Sense scales detector strength in follower modes.\n"
+      "Trigger sets how easily Trigger mode fires from incoming audio.\n"
+      "Curve reshapes the envelope from smooth to sharp." },
+
+    { "Other",
+      "Rate sets free-running LFO speed or tempo division when Sync is on.\n"
+      "Depth sets LFO amount.\n"
+      "Sync switches between Hz and host sync.\n"
+      "Target sends the LFO to cutoff, morph, or both.\n\n"
+      "Bypass bypasses the whole plugin.\n"
+      "Input sets level into the filter path.\n"
+      "Level sets the output level after the shared flavor stage.\n"
+      "Mix blends processed signal with dry signal.\n"
+      "Sm1 smooths cutoff movement to reduce zippering on fast sweeps." },
+
+    { "Airwindows",
+      "The LP, HP, BP, and Notch Airwindows Z filters in Z-Filter Main come from Airwindows code by Chris Johnson, adapted here into this plugin structure.\n\n"
+      "The shared output flavor stage also draws from that Airwindows-style processing approach, which is part of why the Airwindows Z filter paths have that slightly driven, opamp-like finish.\n\n"
+      "Airwindows code is released under the MIT License. That license allows reuse, modification, and redistribution, provided the copyright and license notice stay with the code.\n\n"
+      "This plugin keeps that lineage acknowledged here because those Airwindows building blocks are a real part of the sound and design history." }
+}};
+}
+
 //==============================================================================
 // 5x7 dot-matrix font data (ASCII 32-127)
 // Each character is 5 bytes, one per column, LSB = top row
@@ -282,6 +355,105 @@ void DotMatrixLCD::paint(juce::Graphics& g)
     dirty = false;
 }
 
+InfoOverlayComponent::InfoOverlayComponent()
+{
+    setOpaque(false);
+
+    body.setMultiLine(true);
+    body.setReadOnly(true);
+    body.setScrollbarsShown(true);
+    body.setCaretVisible(false);
+    body.setPopupMenuEnabled(false);
+    body.setWantsKeyboardFocus(false);
+    body.setColour(juce::TextEditor::backgroundColourId, juce::Colour(0xff121212));
+    body.setColour(juce::TextEditor::outlineColourId, juce::Colours::transparentBlack);
+    body.setColour(juce::TextEditor::shadowColourId, juce::Colours::transparentBlack);
+    body.setColour(juce::TextEditor::textColourId, juce::Colour(0xffdfdfdf));
+    body.setColour(juce::CaretComponent::caretColourId, juce::Colours::transparentBlack);
+    body.setFont(juce::Font(14.0f));
+    addAndMakeVisible(body);
+
+    for (int i = 0; i < tabCount; ++i)
+    {
+        tabButtons[(size_t)i].setText(infoSections[(size_t)i].title);
+        tabButtons[(size_t)i].onClick = [this, i]() { setActiveTab(i); };
+        addAndMakeVisible(tabButtons[(size_t)i]);
+    }
+
+    closeButton.setText("CLOSE");
+    closeButton.onClick = [this]()
+    {
+        if (onClose)
+            onClose();
+    };
+    addAndMakeVisible(closeButton);
+
+    setActiveTab(0);
+}
+
+void InfoOverlayComponent::paint(juce::Graphics& g)
+{
+    g.fillAll(juce::Colour(0xb0000000));
+
+    g.setColour(juce::Colour(0xff101010));
+    g.fillRoundedRectangle(panelBounds.toFloat(), 16.0f);
+
+    g.setColour(juce::Colour(0xff2a2a2a));
+    g.drawRoundedRectangle(panelBounds.toFloat().reduced(0.5f), 16.0f, 1.5f);
+
+    g.setColour(juce::Colour(0xffefefef));
+    g.setFont(juce::Font(18.0f, juce::Font::bold));
+    g.drawText("Z-FILTER MAIN HELP", panelBounds.getX() + 22, panelBounds.getY() + 16, 280, 24,
+               juce::Justification::centredLeft);
+
+    g.setColour(juce::Colour(0xff9c9c9c));
+    g.setFont(juce::Font(12.0f));
+    g.drawText("Tabbed quick guide", panelBounds.getX() + 22, panelBounds.getY() + 40, 280, 18,
+               juce::Justification::centredLeft);
+}
+
+void InfoOverlayComponent::resized()
+{
+    panelBounds = getLocalBounds().reduced(34, 24);
+    auto contentArea = panelBounds;
+
+    const auto headerArea = contentArea.removeFromTop(66);
+    closeButton.setBounds(headerArea.getRight() - 92, headerArea.getY() + 14, 74, 28);
+
+    auto tabsArea = contentArea.removeFromTop(44).reduced(18, 0);
+    constexpr int gap = 8;
+    const int buttonWidth = (tabsArea.getWidth() - (gap * (tabCount - 1))) / tabCount;
+    int x = tabsArea.getX();
+    for (int i = 0; i < tabCount; ++i)
+    {
+        tabButtons[(size_t)i].setBounds(x, tabsArea.getY(), buttonWidth, 28);
+        x += buttonWidth + gap;
+    }
+
+    auto bodyArea = contentArea.reduced(18, 12);
+    body.setBounds(bodyArea);
+}
+
+void InfoOverlayComponent::mouseUp(const juce::MouseEvent& e)
+{
+    if (!panelBounds.contains(e.getPosition()) && onClose)
+        onClose();
+}
+
+void InfoOverlayComponent::setActiveTab(int newTab)
+{
+    activeTab = juce::jlimit(0, tabCount - 1, newTab);
+    body.setText(infoSections[(size_t)activeTab].body, false);
+    body.moveCaretToTop(false);
+    refreshTabState();
+}
+
+void InfoOverlayComponent::refreshTabState()
+{
+    for (int i = 0; i < tabCount; ++i)
+        tabButtons[(size_t)i].setActive(i == activeTab);
+}
+
 //==============================================================================
 // Editor
 //==============================================================================
@@ -318,12 +490,16 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
 
     // Buttons
     auto addBtn = [this](RoundButtonComponent& btn) { addAndMakeVisible(btn); };
+    addBtn(infoBtn);
     addBtn(bypassBtn);
     addBtn(lfoSyncBtn);
     addBtn(morphEnableBtn);
     addBtn(envModeBtn);
     addBtn(lfoTargetBtn);
     addAndMakeVisible(smooth1Btn);
+    addAndMakeVisible(infoOverlay);
+    infoOverlay.setVisible(false);
+    infoOverlay.onClose = [this]() { setInfoOverlayVisible(false); };
 
     // LEDs
     addAndMakeVisible(bypassLED);
@@ -337,6 +513,11 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
     bypassBtn.onClick = [this]() {
         auto* param = processorRef.apvts.getParameter("bypass");
         param->setValueNotifyingHost(param->getValue() < 0.5f ? 1.0f : 0.0f);
+    };
+
+    infoBtn.setText("INFO");
+    infoBtn.onClick = [this]() {
+        setInfoOverlayVisible(!infoOverlay.isVisible());
     };
 
     zOutBtn.onClick = [this]() {
@@ -456,6 +637,15 @@ double ZFilterEditor::getFilterSelectorValue(bool enabled, int typeIndex) const
     return (double)juce::jlimit(0, static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1, typeIndex) + 1.0;
 }
 
+void ZFilterEditor::setInfoOverlayVisible(bool shouldBeVisible)
+{
+    infoOverlay.setVisible(shouldBeVisible);
+    if (shouldBeVisible)
+        infoOverlay.toFront(false);
+    else
+        infoBtn.toFront(false);
+}
+
 void ZFilterEditor::applyFilterSelectorChange(bool isA, double knobValue)
 {
     auto* enabledParam = processorRef.apvts.getParameter(isA ? "filterAEnabled" : "filterBEnabled");
@@ -502,6 +692,8 @@ void ZFilterEditor::updateDisplay()
     float morph = *processorRef.apvts.getRawParameterValue("morph");
     int envMode = (int)*processorRef.apvts.getRawParameterValue("envMode");
     int lfoTgt = (int)*processorRef.apvts.getRawParameterValue("lfoTarget");
+    const auto envModeType = static_cast<ZFilterProcessor::EnvelopeMode>(
+        juce::jlimit(0, static_cast<int>(ZFilterProcessor::EnvelopeModeCount) - 1, envMode));
     float freq = *processorRef.apvts.getRawParameterValue("frequency");
     float reso = *processorRef.apvts.getRawParameterValue("resonance");
     float eqQA = *processorRef.apvts.getRawParameterValue("eqQA");
@@ -609,9 +801,7 @@ void ZFilterEditor::updateDisplay()
     row3 = lfoDpt > 0.001f
         ? ("LFO:" + lfoRateText + " D:" + juce::String(lfoDpt * 100.0f, 0) + "% T:" + lfoTargetText)
         : ("LFO OFF T:" + lfoTargetText);
-    const auto envModeText = ZFilterProcessor::getEnvelopeModeShortName(
-        static_cast<ZFilterProcessor::EnvelopeMode>(
-            juce::jlimit(0, (int)ZFilterProcessor::EnvelopeModeCount - 1, envMode)));
+    const auto envModeText = ZFilterProcessor::getEnvelopeModeShortName(envModeType);
     const auto envAmountText = juce::String(envAmt >= 0.0f ? "+" : "") + juce::String(envAmt * 100.0f, 0) + "%";
     row3 += std::abs(envAmt) > 0.001f
         ? (" E:" + envModeText + envAmountText)
@@ -667,7 +857,26 @@ void ZFilterEditor::paint(juce::Graphics& g)
     juce::String fltBLabel = filterBEnabled ? ("B>" + ZFilterProcessor::getFilterTypeShortName(typeB)) : "B>OFF";
     juce::String tgtLabel = juce::String("Tgt>") + tgtNames[juce::jlimit(0, 2, lfoTgt)];
 
+    int envMode = juce::jlimit(0, static_cast<int>(ZFilterProcessor::EnvelopeModeCount) - 1,
+        static_cast<int>(*processorRef.apvts.getRawParameterValue("envMode")));
+    const auto envModeType = static_cast<ZFilterProcessor::EnvelopeMode>(envMode);
+    const bool envArMode = envModeType == ZFilterProcessor::EnvAr;
+    const auto envModeLabel = ZFilterProcessor::getEnvelopeModeDisplayName(envModeType);
+    const auto envSenseLabel = envArMode ? juce::String("Trigger") : juce::String("Sense");
+    const auto envReleaseLabel = envArMode ? juce::String("Decay") : juce::String("Release");
+
+    const int headerY = 218;
     const int labelY = 253;
+    g.setFont(juce::Font(10.0f, juce::Font::bold));
+    g.setColour(juce::Colour(0xffd4d4d4));
+    g.drawText("FILTERS",   52, headerY, 258, 12, juce::Justification::centred);
+    g.drawText("MORPH",    311, headerY, 130, 12, juce::Justification::centred);
+    g.drawText("ENVELOPE", 422, headerY, 299, 12, juce::Justification::centred);
+    g.drawText("LFO",      734, headerY, 195, 12, juce::Justification::centred);
+    g.drawText("GLOBAL",   942, headerY, 190, 12, juce::Justification::centred);
+
+    g.setFont(juce::Font(11.0f));
+    g.setColour(juce::Colour(0xffb0b0b0));
     g.drawText("Bypass",   52, labelY, 50, 14, juce::Justification::centred);
     const auto eqLabelColour = juce::Colour(0xffb0b0b0);
 
@@ -680,14 +889,14 @@ void ZFilterEditor::paint(juce::Graphics& g)
     g.drawText("B Res", 251, labelY, 68, 14, juce::Justification::centred);
     g.setColour(juce::Colour(0xffb0b0b0).withMultipliedAlpha(morphAvailable ? 1.0f : 0.35f));
     g.drawText("Morph",   312, labelY, 50, 14, juce::Justification::centred);
-    g.drawText("Morph Amount", 346, labelY, 86, 14, juce::Justification::centred);
+    g.drawText("Morph Amt", 346, labelY, 86, 14, juce::Justification::centred);
     g.setColour(juce::Colour(0xffb0b0b0));
-    g.drawText("Amt",     416, labelY, 50, 14, juce::Justification::centred);
-    g.drawText("Atk",     468, labelY, 50, 14, juce::Justification::centred);
-    g.drawText("Rel",     520, labelY, 50, 14, juce::Justification::centred);
-    g.drawText("Sns",     575, labelY, 44, 14, juce::Justification::centred);
-    g.drawText("Shp",     627, labelY, 44, 14, juce::Justification::centred);
-    g.drawText("Mode",    676, labelY, 50, 14, juce::Justification::centred);
+    g.drawText("Sweep",   416, labelY, 50, 14, juce::Justification::centred);
+    g.drawText("Attack",  468, labelY, 50, 14, juce::Justification::centred);
+    g.drawText(envReleaseLabel, 520, labelY, 50, 14, juce::Justification::centred);
+    g.drawText(envSenseLabel, 575, labelY, 44, 14, juce::Justification::centred);
+    g.drawText("Curve",   627, labelY, 44, 14, juce::Justification::centred);
+    g.drawText(envModeLabel, 676, labelY, 50, 14, juce::Justification::centred);
     g.drawText("Spd",     728, labelY, 50, 14, juce::Justification::centred);
     g.drawText("Dpt",     780, labelY, 50, 14, juce::Justification::centred);
     g.drawText("Sync",    832, labelY, 50, 14, juce::Justification::centred);
@@ -702,6 +911,8 @@ void ZFilterEditor::paint(juce::Graphics& g)
 
 void ZFilterEditor::resized()
 {
+    infoBtn.setBounds(18, 36, 54, 24);
+
     // LCD display - shifted right to make room for logo
     lcd.setBounds(270, 62, 520, 110);
 
@@ -765,4 +976,8 @@ void ZFilterEditor::resized()
 
     // Smooth button parked below the big cutoff knob, out of the main strip.
     smooth1Btn.setBounds(1126, 204, 20, 20);
+
+    infoOverlay.setBounds(getLocalBounds());
+    if (infoOverlay.isVisible())
+        infoOverlay.toFront(false);
 }

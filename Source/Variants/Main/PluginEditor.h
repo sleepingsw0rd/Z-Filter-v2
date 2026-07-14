@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include "PluginProcessor.h"
 #include "Shared/UiPrimitives.h"
 
@@ -24,6 +26,32 @@ private:
     void drawChar(juce::Graphics& g, char ch, float x, float y, float dotSize, float dotPitch) const;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DotMatrixLCD)
+};
+
+class InfoOverlayComponent : public juce::Component
+{
+public:
+    InfoOverlayComponent();
+
+    void paint(juce::Graphics& g) override;
+    void resized() override;
+    void mouseUp(const juce::MouseEvent& e) override;
+
+    std::function<void()> onClose;
+
+private:
+    static constexpr int tabCount = 6;
+
+    void setActiveTab(int newTab);
+    void refreshTabState();
+
+    juce::TextEditor body;
+    std::array<RoundButtonComponent, tabCount> tabButtons;
+    RoundButtonComponent closeButton;
+    juce::Rectangle<int> panelBounds;
+    int activeTab = 0;
+
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(InfoOverlayComponent)
 };
 
 class ZFilterEditor : public juce::AudioProcessorEditor,
@@ -62,6 +90,7 @@ private:
     KnobComponent lfoDepthKnob { KnobComponent::Small };
 
     RoundButtonComponent bypassBtn;
+    RoundButtonComponent infoBtn;
     RoundButtonComponent lfoSyncBtn;
     RoundButtonComponent zOutBtn;
 
@@ -81,6 +110,8 @@ private:
     LEDComponent filterBLED;
     LEDComponent lfoTargetLED;
 
+    InfoOverlayComponent infoOverlay;
+
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> frequencyAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> resonanceAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> eqQAAttachment;
@@ -99,6 +130,7 @@ private:
 
     void applyFilterSelectorChange(bool isA, double knobValue);
     double getFilterSelectorValue(bool enabled, int typeIndex) const;
+    void setInfoOverlayVisible(bool shouldBeVisible);
     void updateDisplay();
 
     bool syncingFilterSelectors = false;

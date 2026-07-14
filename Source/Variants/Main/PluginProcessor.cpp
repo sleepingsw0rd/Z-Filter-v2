@@ -105,7 +105,21 @@ juce::StringArray ZFilterProcessor::getFilterTypeChoiceNames()
 
 juce::StringArray ZFilterProcessor::getEnvelopeModeChoiceNames()
 {
-    return { "Peak", "RMS", "Punch", "AR" };
+    return { "Peak", "RMS", "Punch", "Trigger" };
+}
+
+juce::String ZFilterProcessor::getEnvelopeModeDisplayName(EnvelopeMode mode)
+{
+    switch (mode)
+    {
+        case EnvPeak: return "Peak";
+        case EnvRms: return "RMS";
+        case EnvPunch: return "Punch";
+        case EnvAr: return "Trigger";
+        case EnvelopeModeCount: break;
+    }
+
+    return "Peak";
 }
 
 juce::String ZFilterProcessor::getFilterTypeShortName(FilterType type)
@@ -155,14 +169,14 @@ juce::String ZFilterProcessor::getEnvelopeModeShortName(EnvelopeMode mode)
 {
     switch (mode)
     {
-        case EnvPeak: return "PK";
-        case EnvRms: return "RM";
-        case EnvPunch: return "PN";
-        case EnvAr: return "AR";
+        case EnvPeak: return "PEAK";
+        case EnvRms: return "RMS";
+        case EnvPunch: return "PUNCH";
+        case EnvAr: return "TRIG";
         case EnvelopeModeCount: break;
     }
 
-    return "PK";
+    return "PEAK";
 }
 
 bool ZFilterProcessor::isEqMorphType(FilterType type) noexcept

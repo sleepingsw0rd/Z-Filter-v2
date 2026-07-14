@@ -87,6 +87,7 @@ public:
     static juce::String getFilterTypeShortName(FilterType type);
     static juce::String getFilterTypeDisplayName(FilterType type);
     static juce::StringArray getEnvelopeModeChoiceNames();
+    static juce::String getEnvelopeModeDisplayName(EnvelopeMode mode);
     static juce::String getEnvelopeModeShortName(EnvelopeMode mode);
     static bool isEqMorphType(FilterType type) noexcept;
     static bool isAnalogType(FilterType type) noexcept;

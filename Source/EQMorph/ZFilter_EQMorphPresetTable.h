@@ -163,7 +163,7 @@ inline std::array<ZEqMorphPreset, kZEqMorphSlotCount> loadBank()
   "version": 2,
   "slots": [
     {
-      "uiName": "Tiger Root Palm",
+      "uiName": "Low Peak + Shelf",
       "frameA": "ZLowPeak",
       "frameB": "ZLowShelf",
       "bakedMorph": 0.72,
@@ -176,7 +176,7 @@ inline std::array<ZEqMorphPreset, kZEqMorphSlotCount> loadBank()
       "bakedTrimDb": -0.8
     },
     {
-      "uiName": "Iron Gourd Lift",
+      "uiName": "Low + Air Boost",
       "frameA": "ZLowPeak",
       "frameB": "ZHighShelf",
       "bakedMorph": 0.4,
@@ -189,7 +189,7 @@ inline std::array<ZEqMorphPreset, kZEqMorphSlotCount> loadBank()
       "bakedTrimDb": -0.5
     },
     {
-      "uiName": "Dragon Scoop Fist",
+      "uiName": "Big Low + Air",
       "frameA": "ZLowPeak",
       "frameB": "ZHighShelf",
       "bakedMorph": 0.46,
@@ -202,7 +202,7 @@ inline std::array<ZEqMorphPreset, kZEqMorphSlotCount> loadBank()
       "bakedTrimDb": -1.1
     },
     {
-      "uiName": "Temple Drum Heel",
+      "uiName": "Warm Shelf Tilt",
       "frameA": "ZLowShelf",
       "frameB": "ZHighShelf",
       "bakedMorph": 0.44,
@@ -215,7 +215,7 @@ inline std::array<ZEqMorphPreset, kZEqMorphSlotCount> loadBank()
       "bakedTrimDb": -1.4
     },
     {
-      "uiName": "Crane Veil Hat",
+      "uiName": "Body + Air Cut",
       "frameA": "ZLowPeak",
       "frameB": "ZHighShelf",
       "bakedMorph": 0.38,
@@ -228,7 +228,7 @@ inline std::array<ZEqMorphPreset, kZEqMorphSlotCount> loadBank()
       "bakedTrimDb": -0.4
     },
     {
-      "uiName": "Phoenix Air Arc",
+      "uiName": "Presence + Air",
       "frameA": "ZPeak",
       "frameB": "ZHighShelf",
       "bakedMorph": 0.6,
@@ -241,7 +241,7 @@ inline std::array<ZEqMorphPreset, kZEqMorphSlotCount> loadBank()
       "bakedTrimDb": -0.3
     },
     {
-      "uiName": "Shadow Tilt Step",
+      "uiName": "Bright Tilt",
       "frameA": "ZLowShelf",
       "frameB": "ZHighShelf",
       "bakedMorph": 0.55,
@@ -254,7 +254,7 @@ inline std::array<ZEqMorphPreset, kZEqMorphSlotCount> loadBank()
       "bakedTrimDb": -0.6
     },
     {
-      "uiName": "Mantis Focus Peak",
+      "uiName": "Dual Peak Boost",
       "frameA": "ZLowPeak",
       "frameB": "ZHighPeak",
       "bakedMorph": 0.64,

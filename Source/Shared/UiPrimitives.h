@@ -117,6 +117,24 @@ public:
 
     std::function<void()> onClick;
 
+    void setText(const juce::String& newText)
+    {
+        if (buttonText != newText)
+        {
+            buttonText = newText;
+            repaint();
+        }
+    }
+
+    void setActive(bool shouldBeActive)
+    {
+        if (active != shouldBeActive)
+        {
+            active = shouldBeActive;
+            repaint();
+        }
+    }
+
     void paint(juce::Graphics& g) override
     {
         auto bounds = getLocalBounds().toFloat().reduced(1.0f);
@@ -130,6 +148,15 @@ public:
             g.setColour(juce::Colour(0xff282828));
             g.fillRoundedRectangle(bounds.translated(0.0f, 1.0f), cornerSize);
         }
+        else if (active)
+        {
+            juce::ColourGradient grad(juce::Colour(0xff7a7a7a), bounds.getCentreX(), bounds.getY(),
+                                      juce::Colour(0xff3a3a3a), bounds.getCentreX(), bounds.getBottom(), false);
+            g.setGradientFill(grad);
+            g.fillRoundedRectangle(bounds, cornerSize);
+            g.setColour(juce::Colour(0x35ffffff));
+            g.drawRoundedRectangle(bounds.reduced(0.5f), cornerSize, 1.0f);
+        }
         else
         {
             juce::ColourGradient grad(juce::Colour(0xff555555), bounds.getCentreX(), bounds.getY(),
@@ -138,6 +165,14 @@ public:
             g.fillRoundedRectangle(bounds, cornerSize);
             g.setColour(juce::Colour(0x18ffffff));
             g.drawRoundedRectangle(bounds.reduced(0.5f), cornerSize, 1.0f);
+        }
+
+        if (buttonText.isNotEmpty())
+        {
+            const auto alpha = isEnabled() ? (active ? 1.0f : 0.92f) : 0.45f;
+            g.setColour(juce::Colours::white.withAlpha(alpha));
+            g.setFont(juce::Font(bounds.getHeight() * 0.42f, juce::Font::bold));
+            g.drawFittedText(buttonText, getLocalBounds().reduced(4, 2), juce::Justification::centred, 1);
         }
     }
 
@@ -156,7 +191,9 @@ public:
     }
 
 private:
+    bool active = false;
     bool pressed = false;
+    juce::String buttonText;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(RoundButtonComponent)
 };
 
