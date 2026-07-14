@@ -1,0 +1,59 @@
+name: Bug report
+description: Report a reproducible problem in a Z-Filter variant
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: dropdown
+    id: variant
+    attributes:
+      label: Variant
+      options:
+        - Z-Filter2
+        - Z-FilterMini2
+        - Z-FilterXL2
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: "2.1.1"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Host environment
+      description: Operating system, DAW and DAW version, plugin format, sample rate, and buffer size.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      placeholder: Tell us the smallest sequence that reproduces the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include logs, screenshots, audio examples, or a minimal preset when useful.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I reproduced this with the latest release.
+          required: true
+        - label: I removed unrelated plugins from the reproduction where possible.
+          required: false

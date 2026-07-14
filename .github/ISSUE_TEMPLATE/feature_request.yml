@@ -1,0 +1,38 @@
+name: Feature request
+description: Propose a focused improvement without breaking existing projects
+title: "[Feature]: "
+labels:
+  - enhancement
+body:
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - All variants
+        - Z-Filter2
+        - Z-FilterMini2
+        - Z-FilterXL2
+        - Build or documentation
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow
+      description: Describe the musical or development need before proposing an implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility considerations
+      description: Explain how existing automation, presets, plugin identity, and sound remain compatible.
+    validations:
+      required: true

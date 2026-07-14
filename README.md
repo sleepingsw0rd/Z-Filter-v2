@@ -18,8 +18,8 @@ The old `sleepingsw0rd/Z-Filter` repo remains the v1/prototype reference. v2 rel
 
 ## Downloads
 
-- Latest release: `https://github.com/sleepingsw0rd/Z-Filter-v2/releases/latest`
-- Old v1/prototype repo: `https://github.com/sleepingsw0rd/Z-Filter`
+- [Latest release](https://github.com/sleepingsw0rd/Z-Filter-v2/releases/latest)
+- [Old v1/prototype repo](https://github.com/sleepingsw0rd/Z-Filter)
 
 Each release publishes immutable versioned assets:
 
@@ -71,6 +71,7 @@ $pluginval = ./scripts/Get-Pluginval.ps1
 ```
 
 See [docs/compatibility-contract.md](docs/compatibility-contract.md) before changing parameters, state serialization, filter ordering, or DSP arithmetic.
+See [docs/project-status.md](docs/project-status.md) for the dated recovery audit and remaining gaps.
 
 ## Versioning
 
@@ -101,3 +102,5 @@ See [docs/release-process.md](docs/release-process.md).
 ## Licensing
 
 Airwindows-derived DSP retains its upstream MIT notice; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The Z-Filter project's own license has not yet been declared.
+
+Development and validation guidance is in [CONTRIBUTING.md](CONTRIBUTING.md).
