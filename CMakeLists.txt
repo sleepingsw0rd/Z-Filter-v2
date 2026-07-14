@@ -71,3 +71,39 @@ if(ZFILTER_BUILD_XL)
         SOURCES            "${CMAKE_CURRENT_SOURCE_DIR}/Source/EQMorph/ZFilter_EQMorphPresetTable.h"
     )
 endif()
+
+include(CTest)
+
+if(BUILD_TESTING)
+    include(cmake/ZFilterTests.cmake)
+
+    if(ZFILTER_BUILD_MAIN)
+        zfilter_add_contract_test(
+            TARGET_NAME        ZFilter2ContractTests
+            PROCESSOR_TARGET   ZFilter2
+            BINARY_DATA_TARGET ZFilter2Assets
+            SOURCE_DIR         "${CMAKE_CURRENT_SOURCE_DIR}/Source/Variants/Main"
+            VARIANT_DEFINE     ZFILTER_TEST_VARIANT_MAIN
+        )
+    endif()
+
+    if(ZFILTER_BUILD_MINI)
+        zfilter_add_contract_test(
+            TARGET_NAME        ZFilterMini2ContractTests
+            PROCESSOR_TARGET   ZFilterMini2
+            BINARY_DATA_TARGET ZFilterMini2Assets
+            SOURCE_DIR         "${CMAKE_CURRENT_SOURCE_DIR}/Source/Variants/Mini"
+            VARIANT_DEFINE     ZFILTER_TEST_VARIANT_MINI
+        )
+    endif()
+
+    if(ZFILTER_BUILD_XL)
+        zfilter_add_contract_test(
+            TARGET_NAME        ZFilterXL2ContractTests
+            PROCESSOR_TARGET   ZFilterXL2
+            BINARY_DATA_TARGET ZFilterXL2Assets
+            SOURCE_DIR         "${CMAKE_CURRENT_SOURCE_DIR}/Source/Variants/XL"
+            VARIANT_DEFINE     ZFILTER_TEST_VARIANT_XL
+        )
+    endif()
+endif()

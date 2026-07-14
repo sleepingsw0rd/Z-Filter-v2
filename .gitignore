@@ -4,6 +4,7 @@ cmake-build-*/
 .vs/
 .vscode/
 .claude/
+.codex/
 *.user
 out/
 dist/

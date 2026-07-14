@@ -1307,10 +1307,12 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         // Dither
         int expon; frexpf((float)inputSampleL, &expon);
         fpdL ^= fpdL << 13; fpdL ^= fpdL >> 17; fpdL ^= fpdL << 5;
-        inputSampleL += ((double(fpdL) - uint32_t(0x7fffffff)) * 5.5e-36l * pow(2, expon + 62));
+        inputSampleL = static_cast<double>(static_cast<long double>(inputSampleL)
+            + ((double(fpdL) - uint32_t(0x7fffffff)) * 5.5e-36L * pow(2, expon + 62)));
         frexpf((float)inputSampleR, &expon);
         fpdR ^= fpdR << 13; fpdR ^= fpdR >> 17; fpdR ^= fpdR << 5;
-        inputSampleR += ((double(fpdR) - uint32_t(0x7fffffff)) * 5.5e-36l * pow(2, expon + 62));
+        inputSampleR = static_cast<double>(static_cast<long double>(inputSampleR)
+            + ((double(fpdR) - uint32_t(0x7fffffff)) * 5.5e-36L * pow(2, expon + 62)));
 
         channelL[i] = (float)inputSampleL;
         channelR[i] = (float)inputSampleR;

@@ -37,13 +37,23 @@ jobs:
         shell: pwsh
         run: cmake --build build --config Release -- /m:1
 
+      - name: Run contract and DSP regression tests
+        shell: pwsh
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Validate VST3 bundles with pluginval
+        shell: pwsh
+        run: |
+          $pluginval = ./scripts/Get-Pluginval.ps1 -OutputDir build/tools/pluginval
+          ./scripts/Run-Pluginval.ps1 -PluginvalPath $pluginval -BuildDir build -StrictnessLevel 5
+
       - name: Verify embedded metadata
         shell: pwsh
         run: ./scripts/Assert-ReleaseMetadata.ps1 -BuildDir build -Version ${{ steps.version.outputs.version }}
 
       - name: Package snapshot artifacts
         shell: pwsh
-        run: ./scripts/Package-VST3Artifacts.ps1 -BuildDir build -OutputDir dist -Version ${{ steps.version.outputs.version }} -SnapshotSha ${{ steps.version.outputs.sha }}
+        run: ./scripts/Package-ReleaseArtifacts.ps1 -BuildDir build -OutputDir dist -Version ${{ steps.version.outputs.version }} -SnapshotSha ${{ steps.version.outputs.sha }}
 
       - name: Upload snapshot artifacts
         uses: actions/upload-artifact@v4

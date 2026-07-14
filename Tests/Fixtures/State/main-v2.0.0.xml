@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Parameters pluginVersion="2.0.0" variantId="main" variantDisplayName="Z-Filter2"
+            variantBundleName="Z-Filter2" variantPluginCode="ZF21"
+            variantAssetSet="GUI-WithLogo1200">
+  <PARAM id="filterTypeA" value="1.0"/>
+  <PARAM id="filterTypeB" value="2.0"/>
+  <PARAM id="morphEnabled" value="1.0"/>
+  <PARAM id="morph" value="0.42"/>
+  <PARAM id="lfoTarget" value="2.0"/>
+  <PARAM id="bypass" value="0.0"/>
+  <PARAM id="mix" value="0.73"/>
+  <PARAM id="frequency" value="0.61"/>
+  <PARAM id="output" value="0.82"/>
+  <PARAM id="input" value="0.37"/>
+  <PARAM id="resonance" value="0.68"/>
+  <PARAM id="zOutputStage" value="1.0"/>
+  <PARAM id="lfoSpeed" value="0.29"/>
+  <PARAM id="lfoDepth" value="0.54"/>
+  <PARAM id="lfoSync" value="0.0"/>
+  <PARAM id="freqSmooth" value="1.0"/>
+  <PARAM id="morphSmooth2" value="0.0"/>
+  <PARAM id="morphSmooth3" value="1.0"/>
+</Parameters>

@@ -24,7 +24,7 @@ inline const VariantSpec& currentVariantSpec()
         "Z-Filter2",
         "ZF21",
         { 1200, 344 },
-        { "single-filter", "morph", "single-lfo", "freq-smooth", "z-output" },
+        { "dual-filter", "morph", "single-lfo", "envelope", "freq-smooth", "eq-morph", "analog-models", "routing", "z-output" },
         "GUI-WithLogo1200"
     };
 #elif defined(ZFILTER_VARIANT_MINI)
@@ -44,7 +44,7 @@ inline const VariantSpec& currentVariantSpec()
         "Z-FilterXL2",
         "ZF2X",
         { 1200, 450 },
-        { "dual-filter", "dual-lfo", "morph", "freq-smooth", "eq-morph", "routing" },
+        { "dual-filter", "dual-lfo", "morph", "freq-smooth", "eq-morph", "routing", "z-output" },
         "GUI-WithLogo1200-BigUI"
     };
 #else

@@ -22,6 +22,16 @@ function(zfilter_add_variant_plugin)
         PRODUCT_NAME                "${ZF_PRODUCT_NAME}"
     )
 
+    # JUCE 7.0.12's Windows resource custom command does not list its generated
+    # Info.txt as a dependency. Without this edge, an incremental version bump can
+    # leave Standalone/VST resource metadata at the previous version.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+        get_target_property(zfilter_generated_sources_dir ${ZF_TARGET_NAME} JUCE_GENERATED_SOURCES_DIRECTORY)
+        get_target_property(zfilter_info_file ${ZF_TARGET_NAME} JUCE_INFO_FILE)
+        set(zfilter_resource_rc "${zfilter_generated_sources_dir}/${ZF_TARGET_NAME}_resources.rc")
+        add_custom_command(OUTPUT "${zfilter_resource_rc}" APPEND DEPENDS "${zfilter_info_file}")
+    endif()
+
     target_sources(${ZF_TARGET_NAME}
         PRIVATE
             "${ZF_SOURCE_DIR}/PluginProcessor.cpp"

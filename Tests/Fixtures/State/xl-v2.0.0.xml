@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Parameters pluginVersion="2.0.0" variantId="xl" variantDisplayName="Z-FilterXL2"
+            variantBundleName="Z-FilterXL2" variantPluginCode="ZF2X"
+            variantAssetSet="GUI-WithLogo1200-BigUI">
+  <PARAM id="filterTypeA" value="3.0"/>
+  <PARAM id="filterAEnabled" value="1.0"/>
+  <PARAM id="polesA" value="0.72"/>
+  <PARAM id="filterTypeB" value="10.0"/>
+  <PARAM id="filterBEnabled" value="1.0"/>
+  <PARAM id="polesB" value="0.43"/>
+  <PARAM id="routingMode" value="1.0"/>
+  <PARAM id="lfoASpeed" value="0.28"/>
+  <PARAM id="lfoADepth" value="0.47"/>
+  <PARAM id="lfoASync" value="0.0"/>
+  <PARAM id="lfoBSpeed" value="0.39"/>
+  <PARAM id="lfoBDepth" value="0.58"/>
+  <PARAM id="lfoBSync" value="0.0"/>
+  <PARAM id="lfoLink" value="1.0"/>
+  <PARAM id="morphEnabled" value="1.0"/>
+  <PARAM id="morph" value="0.46"/>
+  <PARAM id="morphLfoSpeed" value="0.31"/>
+  <PARAM id="morphLfoDepth" value="0.52"/>
+  <PARAM id="morphLfoSync" value="0.0"/>
+  <PARAM id="frequency" value="0.57"/>
+  <PARAM id="input" value="0.41"/>
+  <PARAM id="output" value="0.79"/>
+  <PARAM id="mix" value="0.69"/>
+  <PARAM id="zOutputStage" value="1.0"/>
+  <PARAM id="bypass" value="0.0"/>
+  <PARAM id="freqSmooth" value="1.0"/>
+  <PARAM id="morphSmooth2" value="1.0"/>
+  <PARAM id="morphSmooth3" value="0.0"/>
+</Parameters>

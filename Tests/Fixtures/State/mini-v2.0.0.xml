@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Parameters pluginVersion="2.0.0" variantId="mini" variantDisplayName="Z-FilterMini2"
+            variantBundleName="Z-FilterMini2" variantPluginCode="ZF2M"
+            variantAssetSet="GUI-mini-Logo">
+  <PARAM id="filterType" value="3.0"/>
+  <PARAM id="frequency" value="0.27"/>
+  <PARAM id="poles" value="0.81"/>
+  <PARAM id="input" value="0.39"/>
+  <PARAM id="output" value="0.76"/>
+  <PARAM id="mix" value="0.64"/>
+  <PARAM id="bypass" value="0.0"/>
+  <PARAM id="freqSmooth" value="1.0"/>
+</Parameters>
