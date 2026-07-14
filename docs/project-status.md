@@ -7,7 +7,7 @@ Z-Filter v2 is buildable and its last released source, v2.1.1, is now the canoni
 ## Health snapshot
 
 - The v2.1.1 release and repaired `main` CI baseline pass on GitHub Actions.
-- Deterministic tests now lock plugin identities, parameter order and metadata, saved-state migration, and representative DSP output for every filter model and routing family.
+- Deterministic tests now lock plugin identities, parameter order and metadata, saved-state migration, and recognized exact Windows DSP fingerprints for every filter model and routing family.
 - pluginval strictness level 5 covers editor construction, processing, automation, state, and bus layouts for all three VST3 bundles.
 - Release tooling checks both VST3 and Standalone metadata and packages both formats.
 - Shared UI and DSP support code has begun replacing exact copies while fingerprints protect behavior.

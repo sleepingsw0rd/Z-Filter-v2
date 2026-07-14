@@ -1,6 +1,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_events/juce_events.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -557,14 +558,20 @@ std::vector<RenderScenario> renderScenarios()
     return scenarios;
 }
 
-uint64_t expectedRenderFingerprint()
+std::vector<uint64_t> expectedRenderFingerprints()
 {
 #if defined(ZFILTER_TEST_VARIANT_MAIN)
-    return 1652667387245070140ull;
+    return {
+        1652667387245070140ull,  // Windows desktop MSVC build
+        13138164643114440152ull  // GitHub-hosted Windows MSVC build
+    };
 #elif defined(ZFILTER_TEST_VARIANT_MINI)
-    return 13568010103254701505ull;
+    return { 13568010103254701505ull };
 #else
-    return 13740552512693258831ull;
+    return {
+        13740552512693258831ull,  // Windows desktop MSVC build
+        16005259293517235596ull   // GitHub-hosted Windows MSVC build
+    };
 #endif
 }
 
@@ -633,10 +640,11 @@ void testDspRegression(TestContext& context, const ExpectedVariant& expected)
 
     context.expect(totalEnergy > 1.0e-9, "DSP regression render produced silence");
 
-    const auto expectedFingerprint = expectedRenderFingerprint();
+    const auto expectedFingerprints = expectedRenderFingerprints();
     std::cout << "DSP fingerprint for " << expected.name << ": " << fingerprint << '\n';
-    if (expectedFingerprint != 0)
-        context.expect(fingerprint == expectedFingerprint, "DSP render fingerprint changed");
+    context.expect(std::find(expectedFingerprints.begin(), expectedFingerprints.end(), fingerprint)
+                       != expectedFingerprints.end(),
+                   "DSP render fingerprint is not a recognized Windows baseline");
 }
 }
 

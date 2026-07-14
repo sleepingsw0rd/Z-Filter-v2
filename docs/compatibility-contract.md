@@ -40,7 +40,7 @@ Fixtures under `Tests/Fixtures/State` lock representative v2.0.0 states. A state
 
 ## DSP parity rules
 
-Mechanical refactors must preserve the deterministic Windows regression fingerprint for each variant. The test renders all filter models plus representative routing, morph, smoothing, modulation, EQ, analog, bypass, and Z-Output paths.
+Mechanical refactors must preserve a recognized deterministic Windows regression fingerprint for each variant. The test renders all filter models plus representative routing, morph, smoothing, modulation, EQ, analog, bypass, and Z-Output paths. Main and XL have separate exact baselines for the local Windows desktop and GitHub-hosted MSVC environments because their transcendental-heavy paths produce machine-dependent low-order float bits; unrecognized fingerprints still fail.
 
 An intentional sound change requires all of the following:
 
