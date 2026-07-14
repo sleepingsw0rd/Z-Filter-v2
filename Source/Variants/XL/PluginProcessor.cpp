@@ -1,5 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "Shared/Dither.h"
+#include "Shared/LfoTiming.h"
 #include "Shared/VersionedState.h"
 
 //==============================================================================
@@ -450,8 +452,8 @@ void ZFilterProcessor::prepareToPlay(double, int)
     mixA = mixB = 0.0;
     freqA = freqB = 0.5;
 
-    fpdL = 1; while (fpdL < 16386) fpdL = (uint32_t)rand() * (uint32_t)UINT32_MAX;
-    fpdR = 1; while (fpdR < 16386) fpdR = (uint32_t)rand() * (uint32_t)UINT32_MAX;
+    zfilter::dsp::initialiseNoiseSource(fpdL);
+    zfilter::dsp::initialiseNoiseSource(fpdR);
 }
 
 void ZFilterProcessor::releaseResources() {}
@@ -689,36 +691,11 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     // LFO frequency computation helper
     auto computeLfoFreq = [&](float speedParam, bool syncEnabled) -> double {
         if (syncEnabled) {
-            double bpm = 120.0;
-            if (auto* ph = getPlayHead()) {
-                if (auto pos = ph->getPosition()) {
-                    if (pos->getBpm().hasValue())
-                        bpm = *pos->getBpm();
-                }
-            }
-
-            struct SyncDiv { const char* name; double beats; };
-            static const SyncDiv divisions[] = {
-                {"4/1",  16.0},    {"4/1D", 24.0},    {"4/1T", 10.667},
-                {"2/1",  8.0},     {"2/1D", 12.0},    {"2/1T", 5.333},
-                {"1/1",  4.0},     {"1/1D", 6.0},     {"1/1T", 2.667},
-                {"1/2",  2.0},     {"1/2D", 3.0},     {"1/2T", 1.333},
-                {"1/4",  1.0},     {"1/4D", 1.5},     {"1/4T", 0.667},
-                {"1/8",  0.5},     {"1/8D", 0.75},    {"1/8T", 0.333},
-                {"1/16", 0.25},    {"1/16D",0.375},   {"1/16T",0.167},
-                {"1/32", 0.125},   {"1/32D",0.1875},  {"1/32T",0.0833},
-                {"1/64", 0.0625},  {"1/64D",0.09375}, {"1/64T",0.04167},
-            };
-            static const int numDivisions = 27;
-
-            int divIndex = juce::jlimit(0, numDivisions - 1,
-                (int)(speedParam * (numDivisions - 1) + 0.5f));
-            double beatsPerCycle = divisions[divIndex].beats;
-            double secondsPerBeat = 60.0 / bpm;
-            double cyclePeriod = beatsPerCycle * secondsPerBeat;
-            return 1.0 / cyclePeriod;
+            return zfilter::dsp::syncedLfoFrequencyHz(
+                speedParam,
+                zfilter::dsp::bpmOrDefault(getPlayHead()));
         } else {
-            return 0.01 * pow(2000.0, (double)speedParam);
+            return zfilter::dsp::freeLfoFrequencyHz(speedParam);
         }
     };
 
@@ -950,8 +927,8 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         double inputSampleL = channelL[i];
         double inputSampleR = channelR[i];
 
-        if (fabs(inputSampleL) < 1.18e-23) inputSampleL = fpdL * 1.18e-17;
-        if (fabs(inputSampleR) < 1.18e-23) inputSampleR = fpdR * 1.18e-17;
+        inputSampleL = zfilter::dsp::suppressDenormal(inputSampleL, fpdL);
+        inputSampleR = zfilter::dsp::suppressDenormal(inputSampleR, fpdR);
 
         double drySampleL = inputSampleL;
         double drySampleR = inputSampleR;
@@ -1304,15 +1281,8 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             inputSampleR = (inputSampleR * mix) + (overallDrySampleR * (1.0 - mix));
         }
 
-        // Dither
-        int expon; frexpf((float)inputSampleL, &expon);
-        fpdL ^= fpdL << 13; fpdL ^= fpdL >> 17; fpdL ^= fpdL << 5;
-        inputSampleL = static_cast<double>(static_cast<long double>(inputSampleL)
-            + ((double(fpdL) - uint32_t(0x7fffffff)) * 5.5e-36L * pow(2, expon + 62)));
-        frexpf((float)inputSampleR, &expon);
-        fpdR ^= fpdR << 13; fpdR ^= fpdR >> 17; fpdR ^= fpdR << 5;
-        inputSampleR = static_cast<double>(static_cast<long double>(inputSampleR)
-            + ((double(fpdR) - uint32_t(0x7fffffff)) * 5.5e-36L * pow(2, expon + 62)));
+        inputSampleL = zfilter::dsp::applyFloatDither(inputSampleL, fpdL);
+        inputSampleR = zfilter::dsp::applyFloatDither(inputSampleR, fpdR);
 
         channelL[i] = (float)inputSampleL;
         channelR[i] = (float)inputSampleR;
