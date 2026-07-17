@@ -1,5 +1,9 @@
 #include "PluginProcessor.h"
+#if defined(ZFILTER_VARIANT_V3)
+#include "Variants/V3/PluginEditor.h"
+#else
 #include "PluginEditor.h"
+#endif
 #include "EQMorph/ZFilter_EQMorphRuntime.h"
 #include "Shared/Dither.h"
 #include "Shared/LfoTiming.h"

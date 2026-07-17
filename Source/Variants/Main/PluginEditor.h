@@ -6,6 +6,8 @@
 #include "Shared/DotMatrixLCD.h"
 #include "Shared/UiPrimitives.h"
 
+class FilterResponseWindow;
+
 class InfoOverlayComponent : public juce::Component
 {
 public:
@@ -69,6 +71,7 @@ private:
 
     RoundButtonComponent bypassBtn;
     RoundButtonComponent infoBtn;
+    RoundButtonComponent responseBtn;
     RoundButtonComponent lfoSyncBtn;
     RoundButtonComponent zOutBtn;
 
@@ -89,6 +92,7 @@ private:
     LEDComponent lfoTargetLED;
 
     InfoOverlayComponent infoOverlay;
+    std::unique_ptr<FilterResponseWindow> responseWindow;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> frequencyAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> resonanceAttachment;
@@ -109,6 +113,7 @@ private:
     void applyFilterSelectorChange(bool isA, double knobValue);
     double getFilterSelectorValue(bool enabled, int typeIndex) const;
     void setInfoOverlayVisible(bool shouldBeVisible);
+    void setResponseWindowVisible(bool shouldBeVisible);
     void updateDisplay();
 
     bool syncingFilterSelectors = false;

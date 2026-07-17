@@ -1,14 +1,28 @@
 function(zfilter_add_variant_plugin)
     set(options)
-    set(one_value_args TARGET_NAME PRODUCT_NAME PLUGIN_CODE VARIANT_DEFINE SOURCE_DIR BINARY_DATA_TARGET)
+    set(one_value_args TARGET_NAME PRODUCT_NAME PLUGIN_CODE VARIANT_DEFINE SOURCE_DIR BINARY_DATA_TARGET PROCESSOR_SOURCE EDITOR_SOURCE VERSION)
     set(multi_value_args SOURCES)
     cmake_parse_arguments(ZF "${options}" "${one_value_args}" "${multi_value_args}" ${ARGN})
 
-    if(NOT ZF_TARGET_NAME OR NOT ZF_PRODUCT_NAME OR NOT ZF_PLUGIN_CODE OR NOT ZF_VARIANT_DEFINE OR NOT ZF_SOURCE_DIR OR NOT ZF_BINARY_DATA_TARGET)
+    if(NOT ZF_TARGET_NAME OR NOT ZF_PRODUCT_NAME OR NOT ZF_PLUGIN_CODE OR NOT ZF_VARIANT_DEFINE OR NOT ZF_SOURCE_DIR)
         message(FATAL_ERROR "zfilter_add_variant_plugin missing required arguments")
     endif()
 
+    if(NOT ZF_PROCESSOR_SOURCE)
+        set(ZF_PROCESSOR_SOURCE "${ZF_SOURCE_DIR}/PluginProcessor.cpp")
+    endif()
+
+    if(NOT ZF_EDITOR_SOURCE)
+        set(ZF_EDITOR_SOURCE "${ZF_SOURCE_DIR}/PluginEditor.cpp")
+    endif()
+
+    set(zfilter_version_args)
+    if(ZF_VERSION)
+        list(APPEND zfilter_version_args VERSION "${ZF_VERSION}")
+    endif()
+
     juce_add_plugin(${ZF_TARGET_NAME}
+        ${zfilter_version_args}
         COMPANY_NAME                "SleepingSword"
         IS_SYNTH                    FALSE
         NEEDS_MIDI_INPUT            FALSE
@@ -34,8 +48,8 @@ function(zfilter_add_variant_plugin)
 
     target_sources(${ZF_TARGET_NAME}
         PRIVATE
-            "${ZF_SOURCE_DIR}/PluginProcessor.cpp"
-            "${ZF_SOURCE_DIR}/PluginEditor.cpp"
+            "${ZF_PROCESSOR_SOURCE}"
+            "${ZF_EDITOR_SOURCE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/Source/Shared/DotMatrixLCD.cpp"
             ${ZF_SOURCES}
     )
@@ -57,7 +71,6 @@ function(zfilter_add_variant_plugin)
 
     target_link_libraries(${ZF_TARGET_NAME}
         PRIVATE
-            ${ZF_BINARY_DATA_TARGET}
             juce::juce_audio_utils
             juce::juce_dsp
         PUBLIC
@@ -65,4 +78,8 @@ function(zfilter_add_variant_plugin)
             juce::juce_recommended_lto_flags
             juce::juce_recommended_warning_flags
     )
+
+    if(ZF_BINARY_DATA_TARGET)
+        target_link_libraries(${ZF_TARGET_NAME} PRIVATE ${ZF_BINARY_DATA_TARGET})
+    endif()
 endfunction()

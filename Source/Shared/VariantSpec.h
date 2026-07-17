@@ -17,7 +17,17 @@ struct VariantSpec
 
 inline const VariantSpec& currentVariantSpec()
 {
-#if defined(ZFILTER_VARIANT_MAIN)
+#if defined(ZFILTER_VARIANT_V3)
+    static const VariantSpec spec {
+        "main-v3",
+        "Z-Filter3",
+        "Z-Filter3",
+        "ZF31",
+        { 1280, 780 },
+        { "dual-filter", "morph", "single-lfo", "envelope", "freq-smooth", "eq-morph", "analog-models", "routing", "z-output", "embedded-response", "modern-ui" },
+        "code-drawn-v3"
+    };
+#elif defined(ZFILTER_VARIANT_MAIN)
     static const VariantSpec spec {
         "main",
         "Z-Filter2",

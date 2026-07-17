@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "BinaryData.h"
+#include "FilterResponseWindow.h"
 #include "Shared/VariantSpec.h"
 
 namespace
@@ -212,6 +213,7 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
     // Buttons
     auto addBtn = [this](RoundButtonComponent& btn) { addAndMakeVisible(btn); };
     addBtn(infoBtn);
+    addBtn(responseBtn);
     addBtn(bypassBtn);
     addBtn(lfoSyncBtn);
     addBtn(morphEnableBtn);
@@ -239,6 +241,12 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
     infoBtn.setText("INFO");
     infoBtn.onClick = [this]() {
         setInfoOverlayVisible(!infoOverlay.isVisible());
+    };
+
+    responseBtn.setText("CURVE");
+    responseBtn.onClick = [this]() {
+        const auto isVisible = responseWindow != nullptr && responseWindow->isVisible();
+        setResponseWindowVisible(!isVisible);
     };
 
     zOutBtn.onClick = [this]() {
@@ -365,6 +373,24 @@ void ZFilterEditor::setInfoOverlayVisible(bool shouldBeVisible)
         infoOverlay.toFront(false);
     else
         infoBtn.toFront(false);
+}
+
+void ZFilterEditor::setResponseWindowVisible(bool shouldBeVisible)
+{
+    if (shouldBeVisible)
+    {
+        if (responseWindow == nullptr)
+            responseWindow = std::make_unique<FilterResponseWindow>(processorRef);
+
+        responseWindow->setVisible(true);
+        responseWindow->toFront(true);
+    }
+    else if (responseWindow != nullptr)
+    {
+        responseWindow->setVisible(false);
+    }
+
+    responseBtn.setActive(shouldBeVisible);
 }
 
 void ZFilterEditor::applyFilterSelectorChange(bool isA, double knobValue)
@@ -543,6 +569,7 @@ void ZFilterEditor::updateDisplay()
     filterBLED.setActive(filterBEnabled);
     lfoTargetLED.setActive(lfoTgt > 0);
     smooth1Btn.setActive(freqSmooth);
+    responseBtn.setActive(responseWindow != nullptr && responseWindow->isVisible());
 
     repaint();
 }
@@ -633,6 +660,7 @@ void ZFilterEditor::paint(juce::Graphics& g)
 void ZFilterEditor::resized()
 {
     infoBtn.setBounds(18, 36, 54, 24);
+    responseBtn.setBounds(18, 66, 54, 24);
 
     // LCD display - shifted right to make room for logo
     lcd.setBounds(270, 62, 520, 110);
