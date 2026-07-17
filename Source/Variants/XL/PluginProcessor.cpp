@@ -1,5 +1,7 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "Shared/Dither.h"
+#include "Shared/LfoTiming.h"
 #include "Shared/VersionedState.h"
 
 //==============================================================================
@@ -209,6 +211,78 @@ inline EqMorphRuntime buildEqMorphRuntime(ZFilterProcessor::FilterType filterTyp
     runtime.trimLinear = juce::Decibels::decibelsToGain((double)preset.bakedTrimDb);
     runtime.normalizedFreq = freqHz / sampleRate;
     return runtime;
+}
+
+struct XlBlockParameters
+{
+    ZFilterProcessor::FilterType filterTypeA;
+    ZFilterProcessor::FilterType filterTypeB;
+    bool filterAEnabled;
+    bool filterBEnabled;
+    float polesA;
+    float polesB;
+    bool parallelRouting;
+    bool morphEnabled;
+    float morph;
+    float morphLfoSpeed;
+    float morphLfoDepth;
+    bool morphLfoSyncEnabled;
+    bool bypassed;
+    float mix;
+    float frequency;
+    float output;
+    float input;
+    bool zOutputEnabled;
+    float lfoASpeed;
+    float lfoADepth;
+    bool lfoASyncEnabled;
+    float lfoBSpeed;
+    float lfoBDepth;
+    bool lfoBSyncEnabled;
+    bool lfoLinked;
+    bool frequencySmoothEnabled;
+    bool morphSmooth2;
+    bool morphSmooth3;
+};
+
+XlBlockParameters readBlockParameters(juce::AudioProcessorValueTreeState& apvts) noexcept
+{
+    return {
+        static_cast<ZFilterProcessor::FilterType>(juce::jlimit(
+            0,
+            static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1,
+            static_cast<int>(*apvts.getRawParameterValue("filterTypeA")))),
+        static_cast<ZFilterProcessor::FilterType>(juce::jlimit(
+            0,
+            static_cast<int>(ZFilterProcessor::FilterTypeCount) - 1,
+            static_cast<int>(*apvts.getRawParameterValue("filterTypeB")))),
+        *apvts.getRawParameterValue("filterAEnabled") > 0.5f,
+        *apvts.getRawParameterValue("filterBEnabled") > 0.5f,
+        *apvts.getRawParameterValue("polesA"),
+        *apvts.getRawParameterValue("polesB"),
+        *apvts.getRawParameterValue("routingMode") > 0.5f,
+        *apvts.getRawParameterValue("morphEnabled") > 0.5f,
+        *apvts.getRawParameterValue("morph"),
+        *apvts.getRawParameterValue("morphLfoSpeed"),
+        *apvts.getRawParameterValue("morphLfoDepth"),
+        *apvts.getRawParameterValue("morphLfoSync") > 0.5f,
+        *apvts.getRawParameterValue("bypass") > 0.5f,
+        *apvts.getRawParameterValue("mix"),
+        *apvts.getRawParameterValue("frequency"),
+        *apvts.getRawParameterValue("output"),
+        *apvts.getRawParameterValue("input"),
+        *apvts.getRawParameterValue("zOutputStage") > 0.5f,
+        *apvts.getRawParameterValue("lfoASpeed"),
+        *apvts.getRawParameterValue("lfoADepth"),
+        *apvts.getRawParameterValue("lfoASync") > 0.5f,
+        *apvts.getRawParameterValue("lfoBSpeed"),
+        *apvts.getRawParameterValue("lfoBDepth"),
+        *apvts.getRawParameterValue("lfoBSync") > 0.5f,
+        *apvts.getRawParameterValue("lfoLink") > 0.5f,
+        *apvts.getRawParameterValue("freqSmooth") > 0.5f,
+        *apvts.getRawParameterValue("morphSmooth2") > 0.5f,
+        *apvts.getRawParameterValue("morphSmooth3") > 0.5f
+    };
 }
 } // namespace
 
@@ -450,8 +524,8 @@ void ZFilterProcessor::prepareToPlay(double, int)
     mixA = mixB = 0.0;
     freqA = freqB = 0.5;
 
-    fpdL = 1; while (fpdL < 16386) fpdL = (uint32_t)rand() * (uint32_t)UINT32_MAX;
-    fpdR = 1; while (fpdR < 16386) fpdR = (uint32_t)rand() * (uint32_t)UINT32_MAX;
+    zfilter::dsp::initialiseNoiseSource(fpdL);
+    zfilter::dsp::initialiseNoiseSource(fpdR);
 }
 
 void ZFilterProcessor::releaseResources() {}
@@ -475,37 +549,20 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
         buffer.clear(i, 0, buffer.getNumSamples());
 
-    // Read parameters
-    const auto filterTypeA = static_cast<FilterType>(juce::jlimit(0, (int)FilterTypeCount - 1,
-        (int)*apvts.getRawParameterValue("filterTypeA")));
-    const auto filterTypeB = static_cast<FilterType>(juce::jlimit(0, (int)FilterTypeCount - 1,
-        (int)*apvts.getRawParameterValue("filterTypeB")));
-    const bool filterAOn = *apvts.getRawParameterValue("filterAEnabled") > 0.5f;
-    const bool filterBOn = *apvts.getRawParameterValue("filterBEnabled") > 0.5f;
-    const float polesAParam = *apvts.getRawParameterValue("polesA");
-    const float polesBParam = *apvts.getRawParameterValue("polesB");
-    const bool parallelRouting = *apvts.getRawParameterValue("routingMode") > 0.5f;
-    const bool morphEnabled = *apvts.getRawParameterValue("morphEnabled") > 0.5f;
-    const float morphParam = *apvts.getRawParameterValue("morph");
-    const float morphLfoSpeedParam = *apvts.getRawParameterValue("morphLfoSpeed");
-    const float morphLfoDepthParam = *apvts.getRawParameterValue("morphLfoDepth");
-    const bool morphLfoSyncEnabled = *apvts.getRawParameterValue("morphLfoSync") > 0.5f;
-    const bool bypassed = *apvts.getRawParameterValue("bypass") > 0.5f;
-    const float mixParam = *apvts.getRawParameterValue("mix");
-    const float B = *apvts.getRawParameterValue("frequency");
-    const float C = *apvts.getRawParameterValue("output");
-    const float inputGain = *apvts.getRawParameterValue("input");
-    const bool zOutEnabled = *apvts.getRawParameterValue("zOutputStage") > 0.5f;
-    const float lfoASpeedParam = *apvts.getRawParameterValue("lfoASpeed");
-    const float lfoADepth = *apvts.getRawParameterValue("lfoADepth");
-    const bool lfoASyncEnabled = *apvts.getRawParameterValue("lfoASync") > 0.5f;
-    const float lfoBSpeedParam = *apvts.getRawParameterValue("lfoBSpeed");
-    const float lfoBDepth = *apvts.getRawParameterValue("lfoBDepth");
-    const bool lfoBSyncEnabled = *apvts.getRawParameterValue("lfoBSync") > 0.5f;
-    const bool lfoLinked = *apvts.getRawParameterValue("lfoLink") > 0.5f;
-    const bool freqSmoothEnabled = *apvts.getRawParameterValue("freqSmooth") > 0.5f;
-    const bool morphSmooth2 = *apvts.getRawParameterValue("morphSmooth2") > 0.5f;
-    const bool morphSmooth3 = *apvts.getRawParameterValue("morphSmooth3") > 0.5f;
+    processStereoBlock(buffer);
+}
+
+void ZFilterProcessor::processStereoBlock(juce::AudioBuffer<float>& buffer)
+{
+
+    const auto [filterTypeA, filterTypeB, filterAOn, filterBOn,
+                polesAParam, polesBParam, parallelRouting, morphEnabled,
+                morphParam, morphLfoSpeedParam, morphLfoDepthParam,
+                morphLfoSyncEnabled, bypassed, mixParam, B, C, inputGain,
+                zOutEnabled, lfoASpeedParam, lfoADepth, lfoASyncEnabled,
+                lfoBSpeedParam, lfoBDepth, lfoBSyncEnabled, lfoLinked,
+                freqSmoothEnabled, morphSmooth2, morphSmooth3]
+        = readBlockParameters(apvts);
 
     // Morph smoothing
     morphA = morphB;
@@ -689,36 +746,11 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
     // LFO frequency computation helper
     auto computeLfoFreq = [&](float speedParam, bool syncEnabled) -> double {
         if (syncEnabled) {
-            double bpm = 120.0;
-            if (auto* ph = getPlayHead()) {
-                if (auto pos = ph->getPosition()) {
-                    if (pos->getBpm().hasValue())
-                        bpm = *pos->getBpm();
-                }
-            }
-
-            struct SyncDiv { const char* name; double beats; };
-            static const SyncDiv divisions[] = {
-                {"4/1",  16.0},    {"4/1D", 24.0},    {"4/1T", 10.667},
-                {"2/1",  8.0},     {"2/1D", 12.0},    {"2/1T", 5.333},
-                {"1/1",  4.0},     {"1/1D", 6.0},     {"1/1T", 2.667},
-                {"1/2",  2.0},     {"1/2D", 3.0},     {"1/2T", 1.333},
-                {"1/4",  1.0},     {"1/4D", 1.5},     {"1/4T", 0.667},
-                {"1/8",  0.5},     {"1/8D", 0.75},    {"1/8T", 0.333},
-                {"1/16", 0.25},    {"1/16D",0.375},   {"1/16T",0.167},
-                {"1/32", 0.125},   {"1/32D",0.1875},  {"1/32T",0.0833},
-                {"1/64", 0.0625},  {"1/64D",0.09375}, {"1/64T",0.04167},
-            };
-            static const int numDivisions = 27;
-
-            int divIndex = juce::jlimit(0, numDivisions - 1,
-                (int)(speedParam * (numDivisions - 1) + 0.5f));
-            double beatsPerCycle = divisions[divIndex].beats;
-            double secondsPerBeat = 60.0 / bpm;
-            double cyclePeriod = beatsPerCycle * secondsPerBeat;
-            return 1.0 / cyclePeriod;
+            return zfilter::dsp::syncedLfoFrequencyHz(
+                speedParam,
+                zfilter::dsp::bpmOrDefault(getPlayHead()));
         } else {
-            return 0.01 * pow(2000.0, (double)speedParam);
+            return zfilter::dsp::freeLfoFrequencyHz(speedParam);
         }
     };
 
@@ -950,8 +982,8 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
         double inputSampleL = channelL[i];
         double inputSampleR = channelR[i];
 
-        if (fabs(inputSampleL) < 1.18e-23) inputSampleL = fpdL * 1.18e-17;
-        if (fabs(inputSampleR) < 1.18e-23) inputSampleR = fpdR * 1.18e-17;
+        inputSampleL = zfilter::dsp::suppressDenormal(inputSampleL, fpdL);
+        inputSampleR = zfilter::dsp::suppressDenormal(inputSampleR, fpdR);
 
         double drySampleL = inputSampleL;
         double drySampleR = inputSampleR;
@@ -1304,13 +1336,8 @@ void ZFilterProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::Midi
             inputSampleR = (inputSampleR * mix) + (overallDrySampleR * (1.0 - mix));
         }
 
-        // Dither
-        int expon; frexpf((float)inputSampleL, &expon);
-        fpdL ^= fpdL << 13; fpdL ^= fpdL >> 17; fpdL ^= fpdL << 5;
-        inputSampleL += ((double(fpdL) - uint32_t(0x7fffffff)) * 5.5e-36l * pow(2, expon + 62));
-        frexpf((float)inputSampleR, &expon);
-        fpdR ^= fpdR << 13; fpdR ^= fpdR >> 17; fpdR ^= fpdR << 5;
-        inputSampleR += ((double(fpdR) - uint32_t(0x7fffffff)) * 5.5e-36l * pow(2, expon + 62));
+        inputSampleL = zfilter::dsp::applyFloatDither(inputSampleL, fpdL);
+        inputSampleR = zfilter::dsp::applyFloatDither(inputSampleR, fpdR);
 
         channelL[i] = (float)inputSampleL;
         channelR[i] = (float)inputSampleR;

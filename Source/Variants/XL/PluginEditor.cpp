@@ -3,285 +3,6 @@
 #include "Shared/VariantSpec.h"
 
 //==============================================================================
-// 5x7 dot-matrix font data (ASCII 32-127)
-// Each character is 5 bytes, one per column, LSB = top row
-//==============================================================================
-const uint8_t DotMatrixLCD::font5x7[] = {
-    // 32 SPACE
-    0x00, 0x00, 0x00, 0x00, 0x00,
-    // 33 !
-    0x00, 0x00, 0x5F, 0x00, 0x00,
-    // 34 "
-    0x00, 0x07, 0x00, 0x07, 0x00,
-    // 35 #
-    0x14, 0x7F, 0x14, 0x7F, 0x14,
-    // 36 $
-    0x24, 0x2A, 0x7F, 0x2A, 0x12,
-    // 37 %
-    0x23, 0x13, 0x08, 0x64, 0x62,
-    // 38 &
-    0x36, 0x49, 0x55, 0x22, 0x50,
-    // 39 '
-    0x00, 0x05, 0x03, 0x00, 0x00,
-    // 40 (
-    0x00, 0x1C, 0x22, 0x41, 0x00,
-    // 41 )
-    0x00, 0x41, 0x22, 0x1C, 0x00,
-    // 42 *
-    0x14, 0x08, 0x3E, 0x08, 0x14,
-    // 43 +
-    0x08, 0x08, 0x3E, 0x08, 0x08,
-    // 44 ,
-    0x00, 0x50, 0x30, 0x00, 0x00,
-    // 45 -
-    0x08, 0x08, 0x08, 0x08, 0x08,
-    // 46 .
-    0x00, 0x60, 0x60, 0x00, 0x00,
-    // 47 /
-    0x20, 0x10, 0x08, 0x04, 0x02,
-    // 48 0
-    0x3E, 0x51, 0x49, 0x45, 0x3E,
-    // 49 1
-    0x00, 0x42, 0x7F, 0x40, 0x00,
-    // 50 2
-    0x42, 0x61, 0x51, 0x49, 0x46,
-    // 51 3
-    0x21, 0x41, 0x45, 0x4B, 0x31,
-    // 52 4
-    0x18, 0x14, 0x12, 0x7F, 0x10,
-    // 53 5
-    0x27, 0x45, 0x45, 0x45, 0x39,
-    // 54 6
-    0x3C, 0x4A, 0x49, 0x49, 0x30,
-    // 55 7
-    0x01, 0x71, 0x09, 0x05, 0x03,
-    // 56 8
-    0x36, 0x49, 0x49, 0x49, 0x36,
-    // 57 9
-    0x06, 0x49, 0x49, 0x29, 0x1E,
-    // 58 :
-    0x00, 0x36, 0x36, 0x00, 0x00,
-    // 59 ;
-    0x00, 0x56, 0x36, 0x00, 0x00,
-    // 60 <
-    0x08, 0x14, 0x22, 0x41, 0x00,
-    // 61 =
-    0x14, 0x14, 0x14, 0x14, 0x14,
-    // 62 >
-    0x00, 0x41, 0x22, 0x14, 0x08,
-    // 63 ?
-    0x02, 0x01, 0x51, 0x09, 0x06,
-    // 64 @
-    0x32, 0x49, 0x79, 0x41, 0x3E,
-    // 65 A
-    0x7E, 0x11, 0x11, 0x11, 0x7E,
-    // 66 B
-    0x7F, 0x49, 0x49, 0x49, 0x36,
-    // 67 C
-    0x3E, 0x41, 0x41, 0x41, 0x22,
-    // 68 D
-    0x7F, 0x41, 0x41, 0x22, 0x1C,
-    // 69 E
-    0x7F, 0x49, 0x49, 0x49, 0x41,
-    // 70 F
-    0x7F, 0x09, 0x09, 0x09, 0x01,
-    // 71 G
-    0x3E, 0x41, 0x49, 0x49, 0x7A,
-    // 72 H
-    0x7F, 0x08, 0x08, 0x08, 0x7F,
-    // 73 I
-    0x00, 0x41, 0x7F, 0x41, 0x00,
-    // 74 J
-    0x20, 0x40, 0x41, 0x3F, 0x01,
-    // 75 K
-    0x7F, 0x08, 0x14, 0x22, 0x41,
-    // 76 L
-    0x7F, 0x40, 0x40, 0x40, 0x40,
-    // 77 M
-    0x7F, 0x02, 0x0C, 0x02, 0x7F,
-    // 78 N
-    0x7F, 0x04, 0x08, 0x10, 0x7F,
-    // 79 O
-    0x3E, 0x41, 0x41, 0x41, 0x3E,
-    // 80 P
-    0x7F, 0x09, 0x09, 0x09, 0x06,
-    // 81 Q
-    0x3E, 0x41, 0x51, 0x21, 0x5E,
-    // 82 R
-    0x7F, 0x09, 0x19, 0x29, 0x46,
-    // 83 S
-    0x46, 0x49, 0x49, 0x49, 0x31,
-    // 84 T
-    0x01, 0x01, 0x7F, 0x01, 0x01,
-    // 85 U
-    0x3F, 0x40, 0x40, 0x40, 0x3F,
-    // 86 V
-    0x1F, 0x20, 0x40, 0x20, 0x1F,
-    // 87 W
-    0x3F, 0x40, 0x38, 0x40, 0x3F,
-    // 88 X
-    0x63, 0x14, 0x08, 0x14, 0x63,
-    // 89 Y
-    0x07, 0x08, 0x70, 0x08, 0x07,
-    // 90 Z
-    0x61, 0x51, 0x49, 0x45, 0x43,
-    // 91 [
-    0x00, 0x7F, 0x41, 0x41, 0x00,
-    // 92 backslash
-    0x02, 0x04, 0x08, 0x10, 0x20,
-    // 93 ]
-    0x00, 0x41, 0x41, 0x7F, 0x00,
-    // 94 ^
-    0x04, 0x02, 0x01, 0x02, 0x04,
-    // 95 _
-    0x40, 0x40, 0x40, 0x40, 0x40,
-    // 96 `
-    0x00, 0x01, 0x02, 0x04, 0x00,
-    // 97 a
-    0x20, 0x54, 0x54, 0x54, 0x78,
-    // 98 b
-    0x7F, 0x48, 0x44, 0x44, 0x38,
-    // 99 c
-    0x38, 0x44, 0x44, 0x44, 0x20,
-    // 100 d
-    0x38, 0x44, 0x44, 0x48, 0x7F,
-    // 101 e
-    0x38, 0x54, 0x54, 0x54, 0x18,
-    // 102 f
-    0x08, 0x7E, 0x09, 0x01, 0x02,
-    // 103 g
-    0x0C, 0x52, 0x52, 0x52, 0x3E,
-    // 104 h
-    0x7F, 0x08, 0x04, 0x04, 0x78,
-    // 105 i
-    0x00, 0x44, 0x7D, 0x40, 0x00,
-    // 106 j
-    0x20, 0x40, 0x44, 0x3D, 0x00,
-    // 107 k
-    0x7F, 0x10, 0x28, 0x44, 0x00,
-    // 108 l
-    0x00, 0x41, 0x7F, 0x40, 0x00,
-    // 109 m
-    0x7C, 0x04, 0x18, 0x04, 0x78,
-    // 110 n
-    0x7C, 0x08, 0x04, 0x04, 0x78,
-    // 111 o
-    0x38, 0x44, 0x44, 0x44, 0x38,
-    // 112 p
-    0x7C, 0x14, 0x14, 0x14, 0x08,
-    // 113 q
-    0x08, 0x14, 0x14, 0x18, 0x7C,
-    // 114 r
-    0x7C, 0x08, 0x04, 0x04, 0x08,
-    // 115 s
-    0x48, 0x54, 0x54, 0x54, 0x20,
-    // 116 t
-    0x04, 0x3F, 0x44, 0x40, 0x20,
-    // 117 u
-    0x3C, 0x40, 0x40, 0x20, 0x7C,
-    // 118 v
-    0x1C, 0x20, 0x40, 0x20, 0x1C,
-    // 119 w
-    0x3C, 0x40, 0x30, 0x40, 0x3C,
-    // 120 x
-    0x44, 0x28, 0x10, 0x28, 0x44,
-    // 121 y
-    0x0C, 0x50, 0x50, 0x50, 0x3C,
-    // 122 z
-    0x44, 0x64, 0x54, 0x4C, 0x44,
-    // 123 {
-    0x00, 0x08, 0x36, 0x41, 0x00,
-    // 124 |
-    0x00, 0x00, 0x7F, 0x00, 0x00,
-    // 125 }
-    0x00, 0x41, 0x36, 0x08, 0x00,
-    // 126 ~
-    0x10, 0x08, 0x08, 0x10, 0x08,
-    // 127 DEL
-    0x00, 0x00, 0x00, 0x00, 0x00,
-};
-
-DotMatrixLCD::DotMatrixLCD()
-{
-    setOpaque(false);
-}
-
-void DotMatrixLCD::setText(int row, const juce::String& text)
-{
-    if (row >= 0 && row < kRows && rows[row] != text)
-    {
-        rows[row] = text;
-        dirty = true;
-        repaint();
-    }
-}
-
-void DotMatrixLCD::drawChar(juce::Graphics& g, char ch, float x, float y, float dotSize, float dotPitch) const
-{
-    int idx = (int)ch - 32;
-    if (idx < 0 || idx > 95) idx = 0; // fallback to space
-
-    const uint8_t* glyph = &font5x7[idx * 5];
-
-    for (int col = 0; col < kCharW; col++)
-    {
-        uint8_t colData = glyph[col];
-        for (int row = 0; row < kCharH; row++)
-        {
-            float dx = x + col * dotPitch;
-            float dy = y + row * dotPitch;
-
-            if (colData & (1 << row))
-            {
-                // Active dot - dark green/black
-                g.setColour(juce::Colour(0xff0a2a0a));
-                g.fillEllipse(dx, dy, dotSize, dotSize);
-            }
-            else
-            {
-                // Ghost dot - very faint
-                g.setColour(juce::Colour(0x15000000));
-                g.fillEllipse(dx, dy, dotSize, dotSize);
-            }
-        }
-    }
-}
-
-void DotMatrixLCD::paint(juce::Graphics& g)
-{
-    auto bounds = getLocalBounds().toFloat();
-
-    // Calculate dot sizing to fit within bounds
-    float totalDotsW = (float)(kCols * (kCharW + 1) - 1);
-    float totalDotsH = (float)(kRows * (kCharH + 2) - 2);
-    float dotPitch = juce::jmin(bounds.getWidth() / (totalDotsW + 2.0f),
-                                 bounds.getHeight() / (totalDotsH + 2.0f));
-    float dotSize = dotPitch * 0.75f;
-
-    float charPitchX = (kCharW + 1) * dotPitch;
-    float charPitchY = (kCharH + 2) * dotPitch;
-
-    // Center the display
-    float totalW = kCols * charPitchX - dotPitch;
-    float totalH = kRows * charPitchY - 2 * dotPitch;
-    float startX = bounds.getX() + (bounds.getWidth() - totalW) / 2.0f;
-    float startY = bounds.getY() + (bounds.getHeight() - totalH) / 2.0f;
-
-    for (int row = 0; row < kRows; row++)
-    {
-        auto text = rows[row];
-        for (int col = 0; col < kCols; col++)
-        {
-            char ch = (col < text.length()) ? (char)text[col] : ' ';
-            float cx = startX + col * charPitchX;
-            float cy = startY + row * charPitchY;
-            drawChar(g, ch, cx, cy, dotSize, dotPitch);
-        }
-    }
-
-    dirty = false;
-}
-
 //==============================================================================
 // Editor
 //==============================================================================
@@ -309,21 +30,15 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
     // Filter A row
     addBtn(filterAEnableBtn); addLED(filterAEnableLED);
     addBtn(lpABtn); addBtn(hpABtn); addBtn(bpABtn); addBtn(ntABtn);
-    addLED(lpALED); addLED(hpALED); addLED(bpALED); addLED(ntALED);
     addBtn(eqA1Btn); addBtn(eqA2Btn); addBtn(eqA3Btn); addBtn(eqA4Btn);
     addBtn(eqA5Btn); addBtn(eqA6Btn); addBtn(eqA7Btn); addBtn(eqA8Btn);
-    addLED(eqA1LED); addLED(eqA2LED); addLED(eqA3LED); addLED(eqA4LED);
-    addLED(eqA5LED); addLED(eqA6LED); addLED(eqA7LED); addLED(eqA8LED);
     addKnob(polesAKnob);
 
     // Filter B row
     addBtn(filterBEnableBtn); addLED(filterBEnableLED);
     addBtn(lpBBtn); addBtn(hpBBtn); addBtn(bpBBtn); addBtn(ntBBtn);
-    addLED(lpBLED); addLED(hpBLED); addLED(bpBLED); addLED(ntBLED);
     addBtn(eqB1Btn); addBtn(eqB2Btn); addBtn(eqB3Btn); addBtn(eqB4Btn);
     addBtn(eqB5Btn); addBtn(eqB6Btn); addBtn(eqB7Btn); addBtn(eqB8Btn);
-    addLED(eqB1LED); addLED(eqB2LED); addLED(eqB3LED); addLED(eqB4LED);
-    addLED(eqB5LED); addLED(eqB6LED); addLED(eqB7LED); addLED(eqB8LED);
     addKnob(polesBKnob);
 
     // Routing
@@ -353,6 +68,42 @@ ZFilterEditor::ZFilterEditor(ZFilterProcessor& p)
     addAndMakeVisible(smooth1Btn);
     addAndMakeVisible(smooth2Btn);
     addAndMakeVisible(smooth3Btn);
+
+    // Filter models are equal-status choices, so label and highlight the buttons
+    // directly instead of relying on detached LEDs and tiny painted captions.
+    auto setFilterButtonText = [](RoundButtonComponent& lp,
+                                  RoundButtonComponent& hp,
+                                  RoundButtonComponent& bp,
+                                  RoundButtonComponent& notch,
+                                  RoundButtonComponent& peakLs,
+                                  RoundButtonComponent& peakHs,
+                                  RoundButtonComponent& lowPeakLs,
+                                  RoundButtonComponent& highPeakHs,
+                                  RoundButtonComponent& lowPeakHs,
+                                  RoundButtonComponent& highPeakLs,
+                                  RoundButtonComponent& lowShelfHs,
+                                  RoundButtonComponent& lowPeakHighPeak)
+    {
+        lp.setText("LP");
+        hp.setText("HP");
+        bp.setText("BP");
+        notch.setText("NOTCH");
+        peakLs.setText("PEAK > LS");
+        peakHs.setText("PEAK > HS");
+        lowPeakLs.setText("LOW PK > LS");
+        highPeakHs.setText("HIGH PK > HS");
+        lowPeakHs.setText("LOW PK > HS");
+        highPeakLs.setText("HIGH PK > LS");
+        lowShelfHs.setText("LS > HS");
+        lowPeakHighPeak.setText("LOW PK > HIGH PK");
+    };
+
+    setFilterButtonText(lpABtn, hpABtn, bpABtn, ntABtn,
+                        eqA1Btn, eqA2Btn, eqA3Btn, eqA4Btn,
+                        eqA5Btn, eqA6Btn, eqA7Btn, eqA8Btn);
+    setFilterButtonText(lpBBtn, hpBBtn, bpBBtn, ntBBtn,
+                        eqB1Btn, eqB2Btn, eqB3Btn, eqB4Btn,
+                        eqB5Btn, eqB6Btn, eqB7Btn, eqB8Btn);
 
     // === Button callbacks ===
 
@@ -588,44 +339,54 @@ void ZFilterEditor::updateDisplay()
     lcd.setText(2, row2);
     lcd.setText(3, row3);
 
-    // LEDs - Filter A type
-    lpALED.setActive(filterTypeA == ZFilterProcessor::Lowpass);
-    hpALED.setActive(filterTypeA == ZFilterProcessor::Highpass);
-    bpALED.setActive(filterTypeA == ZFilterProcessor::Bandpass);
-    ntALED.setActive(filterTypeA == ZFilterProcessor::Notch);
-    eqA1LED.setActive(filterTypeA == ZFilterProcessor::EQ_Peak_to_LowShelf);
-    eqA2LED.setActive(filterTypeA == ZFilterProcessor::EQ_Peak_to_HighShelf);
-    eqA3LED.setActive(filterTypeA == ZFilterProcessor::EQ_LowPeak_to_LowShelf);
-    eqA4LED.setActive(filterTypeA == ZFilterProcessor::EQ_HighPeak_to_HighShelf);
-    eqA5LED.setActive(filterTypeA == ZFilterProcessor::EQ_LowPeak_to_HighShelf);
-    eqA6LED.setActive(filterTypeA == ZFilterProcessor::EQ_HighPeak_to_LowShelf);
-    eqA7LED.setActive(filterTypeA == ZFilterProcessor::EQ_LowShelf_to_HighShelf);
-    eqA8LED.setActive(filterTypeA == ZFilterProcessor::EQ_LowPeak_to_HighPeak);
+    // Filter model buttons show their own selection state.
+    lpABtn.setActive(filterTypeA == ZFilterProcessor::Lowpass);
+    hpABtn.setActive(filterTypeA == ZFilterProcessor::Highpass);
+    bpABtn.setActive(filterTypeA == ZFilterProcessor::Bandpass);
+    ntABtn.setActive(filterTypeA == ZFilterProcessor::Notch);
+    eqA1Btn.setActive(filterTypeA == ZFilterProcessor::EQ_Peak_to_LowShelf);
+    eqA2Btn.setActive(filterTypeA == ZFilterProcessor::EQ_Peak_to_HighShelf);
+    eqA3Btn.setActive(filterTypeA == ZFilterProcessor::EQ_LowPeak_to_LowShelf);
+    eqA4Btn.setActive(filterTypeA == ZFilterProcessor::EQ_HighPeak_to_HighShelf);
+    eqA5Btn.setActive(filterTypeA == ZFilterProcessor::EQ_LowPeak_to_HighShelf);
+    eqA6Btn.setActive(filterTypeA == ZFilterProcessor::EQ_HighPeak_to_LowShelf);
+    eqA7Btn.setActive(filterTypeA == ZFilterProcessor::EQ_LowShelf_to_HighShelf);
+    eqA8Btn.setActive(filterTypeA == ZFilterProcessor::EQ_LowPeak_to_HighPeak);
+    filterAEnableBtn.setActive(filterAOn);
     filterAEnableLED.setActive(filterAOn);
 
-    // LEDs - Filter B type
-    lpBLED.setActive(filterTypeB == ZFilterProcessor::Lowpass);
-    hpBLED.setActive(filterTypeB == ZFilterProcessor::Highpass);
-    bpBLED.setActive(filterTypeB == ZFilterProcessor::Bandpass);
-    ntBLED.setActive(filterTypeB == ZFilterProcessor::Notch);
-    eqB1LED.setActive(filterTypeB == ZFilterProcessor::EQ_Peak_to_LowShelf);
-    eqB2LED.setActive(filterTypeB == ZFilterProcessor::EQ_Peak_to_HighShelf);
-    eqB3LED.setActive(filterTypeB == ZFilterProcessor::EQ_LowPeak_to_LowShelf);
-    eqB4LED.setActive(filterTypeB == ZFilterProcessor::EQ_HighPeak_to_HighShelf);
-    eqB5LED.setActive(filterTypeB == ZFilterProcessor::EQ_LowPeak_to_HighShelf);
-    eqB6LED.setActive(filterTypeB == ZFilterProcessor::EQ_HighPeak_to_LowShelf);
-    eqB7LED.setActive(filterTypeB == ZFilterProcessor::EQ_LowShelf_to_HighShelf);
-    eqB8LED.setActive(filterTypeB == ZFilterProcessor::EQ_LowPeak_to_HighPeak);
+    lpBBtn.setActive(filterTypeB == ZFilterProcessor::Lowpass);
+    hpBBtn.setActive(filterTypeB == ZFilterProcessor::Highpass);
+    bpBBtn.setActive(filterTypeB == ZFilterProcessor::Bandpass);
+    ntBBtn.setActive(filterTypeB == ZFilterProcessor::Notch);
+    eqB1Btn.setActive(filterTypeB == ZFilterProcessor::EQ_Peak_to_LowShelf);
+    eqB2Btn.setActive(filterTypeB == ZFilterProcessor::EQ_Peak_to_HighShelf);
+    eqB3Btn.setActive(filterTypeB == ZFilterProcessor::EQ_LowPeak_to_LowShelf);
+    eqB4Btn.setActive(filterTypeB == ZFilterProcessor::EQ_HighPeak_to_HighShelf);
+    eqB5Btn.setActive(filterTypeB == ZFilterProcessor::EQ_LowPeak_to_HighShelf);
+    eqB6Btn.setActive(filterTypeB == ZFilterProcessor::EQ_HighPeak_to_LowShelf);
+    eqB7Btn.setActive(filterTypeB == ZFilterProcessor::EQ_LowShelf_to_HighShelf);
+    eqB8Btn.setActive(filterTypeB == ZFilterProcessor::EQ_LowPeak_to_HighPeak);
+    filterBEnableBtn.setActive(filterBOn);
     filterBEnableLED.setActive(filterBOn);
 
     // LEDs - routing, LFO, morph, master
+    routingBtn.setText(parallel ? "PAR" : "SER");
+    routingBtn.setActive(parallel);
     routingLED.setActive(parallel);
+    lfoASyncBtn.setActive(lfoASync);
     lfoASyncLED.setActive(lfoASync);
+    lfoBSyncBtn.setActive(lfoBSync);
     lfoBSyncLED.setActive(lfoBSync);
+    lfoLinkBtn.setActive(lfoLnk);
     lfoLinkLED.setActive(lfoLnk);
+    morphEnableBtn.setActive(morphOn);
     morphEnableLED.setActive(morphOn);
+    morphLfoSyncBtn.setActive(morphLfoSync);
     morphLfoSyncLED.setActive(morphLfoSync);
+    zOutBtn.setActive(zOut);
     zOutLED.setActive(zOut);
+    bypassBtn.setActive(bypassed);
     bypassLED.setActive(bypassed);
     smooth1Btn.setActive(freqSmooth);
     smooth2Btn.setActive(*processorRef.apvts.getRawParameterValue("morphSmooth2") > 0.5f);
@@ -639,6 +400,34 @@ void ZFilterEditor::updateDisplay()
     lfoBDepthKnob.setAlpha(lfoLnk ? 0.4f : 1.0f);
     lfoBSyncBtn.setAlpha(lfoLnk ? 0.4f : 1.0f);
 
+    // Make controls that have no effect in the current mode visibly contextual.
+    const bool filterAIsEqMorph = ZFilterProcessor::isEqMorphType(filterTypeA);
+    const bool filterBIsEqMorph = ZFilterProcessor::isEqMorphType(filterTypeB);
+    polesAKnob.setEnabled(!filterAIsEqMorph);
+    polesBKnob.setEnabled(!filterBIsEqMorph);
+    polesAKnob.setAlpha(filterAIsEqMorph ? 0.35f : 1.0f);
+    polesBKnob.setAlpha(filterBIsEqMorph ? 0.35f : 1.0f);
+
+    const float normalPathAlpha = morphOn ? 0.45f : 1.0f;
+    filterAEnableBtn.setAlpha(normalPathAlpha);
+    filterAEnableLED.setAlpha(normalPathAlpha);
+    filterBEnableBtn.setAlpha(normalPathAlpha);
+    filterBEnableLED.setAlpha(normalPathAlpha);
+    routingBtn.setAlpha(normalPathAlpha);
+    routingLED.setAlpha(normalPathAlpha);
+
+    const float morphLfoAlpha = morphOn ? 1.0f : 0.4f;
+    morphLfoSpeedKnob.setAlpha(morphLfoAlpha);
+    morphLfoDepthKnob.setAlpha(morphLfoAlpha);
+    morphLfoSyncBtn.setAlpha(morphLfoAlpha);
+    morphLfoSyncLED.setAlpha(morphLfoAlpha);
+
+    const bool morphSmoothingAvailable = !filterAIsEqMorph && !filterBIsEqMorph;
+    smooth2Btn.setEnabled(morphSmoothingAvailable);
+    smooth3Btn.setEnabled(morphSmoothingAvailable);
+    smooth2Btn.setAlpha(morphSmoothingAvailable ? 1.0f : 0.35f);
+    smooth3Btn.setAlpha(morphSmoothingAvailable ? 1.0f : 0.35f);
+
     repaint();
 }
 
@@ -650,101 +439,69 @@ void ZFilterEditor::paint(juce::Graphics& g)
     else
         g.fillAll(juce::Colour(0xff1a1a1a));
 
-    // Section labels
+    // Section labels and quiet dividers keep the dense XL controls scannable.
     g.setColour(juce::Colour(0xffe0e0e0));
     g.setFont(juce::Font(13.0f, juce::Font::bold));
-    g.drawText("[FILTERS]", 10, 232, 510, 18, juce::Justification::centred);
-    g.drawText("[LFO]",    490, 232, 190, 18, juce::Justification::centred);
-    g.drawText("[MORPH]",  730, 232, 150, 18, juce::Justification::centred);
-    g.drawText("[MASTER]", 930, 232, 220, 18, juce::Justification::centred);
+    g.drawText("[FILTERS]", 25, 232, 585, 18, juce::Justification::centred);
+    g.drawText("[LFO]",    610, 232, 190, 18, juce::Justification::centred);
+    g.drawText("[MORPH]",  800, 232, 180, 18, juce::Justification::centred);
+    g.drawText("[MASTER]", 980, 232, 190, 18, juce::Justification::centred);
+
+    g.setColour(juce::Colour(0x25ffffff));
+    g.drawVerticalLine(610, 250.0f, 408.0f);
+    g.drawVerticalLine(800, 250.0f, 408.0f);
+    g.drawVerticalLine(980, 250.0f, 408.0f);
+    g.drawHorizontalLine(329, 30.0f, 605.0f);
 
     // Control labels
     g.setFont(juce::Font(10.0f));
     g.setColour(juce::Colour(0xffb0b0b0));
 
-    const int rowALblY = 300;
-    const int rowBLblY = 370;
-
-    // Filter A row labels (+40px shift right)
-    g.drawText("On",    55, rowALblY, 36, 12, juce::Justification::centred);
-    g.drawText("LP",   100, rowALblY, 36, 12, juce::Justification::centred);
-    g.drawText("HP",   150, rowALblY, 36, 12, juce::Justification::centred);
-    g.drawText("BP",   200, rowALblY, 36, 12, juce::Justification::centred);
-    g.drawText("NT",   250, rowALblY, 36, 12, juce::Justification::centred);
-    g.drawText("Poles", 353, rowALblY, 44, 12, juce::Justification::centred);
-
-    // Routing label (moved to Filter A row, dynamic SER/PAR)
-    bool parallel = *processorRef.apvts.getRawParameterValue("routingMode") > 0.5f;
-    g.drawText(parallel ? "PAR" : "SER", 405, rowALblY, 36, 12, juce::Justification::centred);
-
-    // EQ Morph banks (reuse former RG area)
-    g.setFont(juce::Font(9.0f, juce::Font::bold));
-    g.drawText("A EQ", 423, 242, 76, 10, juce::Justification::centred);
-    g.drawText("B EQ", 423, 312, 76, 10, juce::Justification::centred);
-    g.setFont(juce::Font(7.0f));
-    g.drawText("P-LS", 426, 248, 16, 8, juce::Justification::centred);
-    g.drawText("P-HS", 444, 248, 16, 8, juce::Justification::centred);
-    g.drawText("LP-LS", 462, 248, 16, 8, juce::Justification::centred);
-    g.drawText("HP-HS", 480, 248, 16, 8, juce::Justification::centred);
-    g.drawText("LP-HS", 426, 298, 16, 8, juce::Justification::centred);
-    g.drawText("HP-LS", 444, 298, 16, 8, juce::Justification::centred);
-    g.drawText("LS-HS", 462, 298, 16, 8, juce::Justification::centred);
-    g.drawText("LP-HP", 480, 298, 16, 8, juce::Justification::centred);
-    g.drawText("P-LS", 426, 318, 16, 8, juce::Justification::centred);
-    g.drawText("P-HS", 444, 318, 16, 8, juce::Justification::centred);
-    g.drawText("LP-LS", 462, 318, 16, 8, juce::Justification::centred);
-    g.drawText("HP-HS", 480, 318, 16, 8, juce::Justification::centred);
-    g.drawText("LP-HS", 426, 368, 16, 8, juce::Justification::centred);
-    g.drawText("HP-LS", 444, 368, 16, 8, juce::Justification::centred);
-    g.drawText("LS-HS", 462, 368, 16, 8, juce::Justification::centred);
-    g.drawText("LP-HP", 480, 368, 16, 8, juce::Justification::centred);
-    g.setFont(juce::Font(10.0f));
-
-    // Filter B row labels (+40px shift right)
-    g.drawText("On",    55, rowBLblY, 36, 12, juce::Justification::centred);
-    g.drawText("LP",   100, rowBLblY, 36, 12, juce::Justification::centred);
-    g.drawText("HP",   150, rowBLblY, 36, 12, juce::Justification::centred);
-    g.drawText("BP",   200, rowBLblY, 36, 12, juce::Justification::centred);
-    g.drawText("NT",   250, rowBLblY, 36, 12, juce::Justification::centred);
-    g.drawText("Poles", 353, rowBLblY, 44, 12, juce::Justification::centred);
-
-    // Row labels (A / B) shifted right
+    // Filter path controls. Model names live inside the large matrix buttons.
     g.setFont(juce::Font(12.0f, juce::Font::bold));
     g.setColour(juce::Colour(0xffe0e0e0));
-    g.drawText("A", 38, 276, 14, 20, juce::Justification::centred);
-    g.drawText("B", 38, 346, 14, 20, juce::Justification::centred);
+    g.drawText("A", 30, 266, 18, 20, juce::Justification::centred);
+    g.drawText("B", 30, 344, 18, 20, juce::Justification::centred);
 
-    // LFO labels (shifted left)
     g.setFont(juce::Font(10.0f));
     g.setColour(juce::Colour(0xffb0b0b0));
-    g.drawText("Spd",  500, rowALblY, 34, 12, juce::Justification::centred);
-    g.drawText("Dpt",  545, rowALblY, 34, 12, juce::Justification::centred);
-    g.drawText("Sync", 590, rowALblY, 36, 12, juce::Justification::centred);
-    g.drawText("Link", 640, rowALblY, 36, 12, juce::Justification::centred);
-    g.drawText("Spd",  500, rowBLblY, 34, 12, juce::Justification::centred);
-    g.drawText("Dpt",  545, rowBLblY, 34, 12, juce::Justification::centred);
-    g.drawText("Sync", 590, rowBLblY, 36, 12, juce::Justification::centred);
+    g.drawText("On",      50, 291, 36, 12, juce::Justification::centred);
+    g.drawText("Poles",   87, 294, 40, 12, juce::Justification::centred);
+    g.drawText("Route",  538, 292, 60, 12, juce::Justification::centred);
+    g.drawText("On",      50, 369, 36, 12, juce::Justification::centred);
+    g.drawText("Poles",   87, 372, 40, 12, juce::Justification::centred);
+    g.drawText("Freq Sm", 537, 365, 62, 12, juce::Justification::centred);
+
+    // Filter LFOs
+    g.setFont(juce::Font(11.0f, juce::Font::bold));
+    g.setColour(juce::Colour(0xffe0e0e0));
+    g.drawText("A", 611, 266, 15, 20, juce::Justification::centred);
+    g.drawText("B", 611, 344, 15, 20, juce::Justification::centred);
+    g.setFont(juce::Font(10.0f));
+    g.setColour(juce::Colour(0xffb0b0b0));
+    g.drawText("Spd",  626, 296, 34, 12, juce::Justification::centred);
+    g.drawText("Dpt",  668, 296, 34, 12, juce::Justification::centred);
+    g.drawText("Sync", 710, 296, 36, 12, juce::Justification::centred);
+    g.drawText("Link", 754, 296, 36, 12, juce::Justification::centred);
+    g.drawText("Spd",  626, 374, 34, 12, juce::Justification::centred);
+    g.drawText("Dpt",  668, 374, 34, 12, juce::Justification::centred);
+    g.drawText("Sync", 710, 374, 36, 12, juce::Justification::centred);
 
     // Morph labels
-    g.drawText("On",    745, rowALblY, 30, 12, juce::Justification::centred);
-    g.drawText("Mrph",  805, rowALblY, 40, 12, juce::Justification::centred);
-    g.drawText("MSpd",  745, rowBLblY, 40, 12, juce::Justification::centred);
-    g.drawText("MDpt",  805, rowBLblY, 40, 12, juce::Justification::centred);
-    g.drawText("Sync",  855, rowBLblY, 36, 12, juce::Justification::centred);
+    g.drawText("On",    814, 296, 36, 12, juce::Justification::centred);
+    g.drawText("Morph", 857, 296, 42, 12, juce::Justification::centred);
+    g.drawText("Sm2",   906, 296, 30, 12, juce::Justification::centred);
+    g.drawText("Sm3",   944, 296, 30, 12, juce::Justification::centred);
+    g.drawText("MSpd",  814, 374, 34, 12, juce::Justification::centred);
+    g.drawText("MDpt",  856, 374, 34, 12, juce::Justification::centred);
+    g.drawText("Sync",  900, 374, 36, 12, juce::Justification::centred);
 
     // Master labels
-    // Button labels (row A)
-    g.drawText("ZOut",   975, rowALblY, 36, 12, juce::Justification::centred);
-    g.drawText("Byp",  1040, rowALblY, 36, 12, juce::Justification::centred);
-    g.setFont(juce::Font(9.0f));
-    g.drawText("Sm1", 1135, 267, 30, 10, juce::Justification::centredLeft);
-    g.drawText("Sm2", 1135, 291, 30, 10, juce::Justification::centredLeft);
-    g.drawText("Sm3", 1135, 315, 30, 10, juce::Justification::centredLeft);
-    g.setFont(juce::Font(10.0f));
-    // Knob labels (row B)
-    g.drawText("Input",  952, rowBLblY, 34, 12, juce::Justification::centred);
-    g.drawText("Level", 1002, rowBLblY, 34, 12, juce::Justification::centred);
-    g.drawText("Mix",   1052, rowBLblY, 34, 12, juce::Justification::centred);
+    g.drawText("ZOut",  1003, 296, 36, 12, juce::Justification::centred);
+    g.drawText("Byp",   1060, 296, 36, 12, juce::Justification::centred);
+    g.drawText("Input",  999, 374, 34, 12, juce::Justification::centred);
+    g.drawText("Level", 1055, 374, 34, 12, juce::Justification::centred);
+    g.drawText("Mix",   1111, 374, 34, 12, juce::Justification::centred);
 }
 
 void ZFilterEditor::resized()
@@ -755,101 +512,92 @@ void ZFilterEditor::resized()
     // Frequency knob (large)
     frequencyKnob.setBounds(990, 18, 188, 188);
 
-    // Layout constants
-    const int rowAKnobY = 264;  // Row A: knobs Y (bottom at 298, 2px to label at 300)
-    const int rowBKnobY = 334;  // Row B: knobs Y (bottom at 368, 2px to label at 370)
-    const int rowABtnY = 276;   // Row A: buttons Y (bottom at 298, 2px to label at 300)
-    const int rowBBtnY = 346;   // Row B: buttons Y (bottom at 368, 2px to label at 370)
-    const int rowALedY = 264;   // Row A: LED Y (bottom at 274, 2px to btn at 276)
-    const int rowBLedY = 334;   // Row B: LED Y (bottom at 344, 2px to btn at 346)
-    const int bW = 36, bH = 22;   // Button size
-    const int kS = 34;             // Knob size
-    const int eqBW = 16, eqBH = 16;
-    const int eqStep = 18;
-    const int eqX0 = 426;
-    const int eqA1Y = 258, eqA2Y = 278;
-    const int eqB1Y = 328, eqB2Y = 348;
-    const int eqLedOffset = 5;
+    constexpr int buttonW = 36;
+    constexpr int buttonH = 22;
+    constexpr int knobSize = 34;
 
-    // === [FILTERS] section (x: 10-510) ===
-    // Filter A row (+40px shift right)
-    filterAEnableBtn.setBounds(55, rowABtnY, bW, bH);
-    filterAEnableLED.setBounds(68, rowALedY, 10, 10);
-    lpABtn.setBounds(100, rowABtnY, bW, bH);  lpALED.setBounds(113, rowALedY, 10, 10);
-    hpABtn.setBounds(150, rowABtnY, bW, bH);  hpALED.setBounds(163, rowALedY, 10, 10);
-    bpABtn.setBounds(200, rowABtnY, bW, bH);  bpALED.setBounds(213, rowALedY, 10, 10);
-    ntABtn.setBounds(250, rowABtnY, bW, bH);  ntALED.setBounds(263, rowALedY, 10, 10);
-    polesAKnob.setBounds(358, rowAKnobY, kS, kS);
-    // Routing button at end of Filter A row
-    routingBtn.setBounds(405, rowABtnY, bW, bH);
-    routingLED.setBounds(418, rowALedY, 10, 10);
-    eqA1Btn.setBounds(eqX0 + (0 * eqStep), eqA1Y, eqBW, eqBH); eqA1LED.setBounds(eqX0 + (0 * eqStep) + eqLedOffset, eqA1Y - 8, 6, 6);
-    eqA2Btn.setBounds(eqX0 + (1 * eqStep), eqA1Y, eqBW, eqBH); eqA2LED.setBounds(eqX0 + (1 * eqStep) + eqLedOffset, eqA1Y - 8, 6, 6);
-    eqA3Btn.setBounds(eqX0 + (2 * eqStep), eqA1Y, eqBW, eqBH); eqA3LED.setBounds(eqX0 + (2 * eqStep) + eqLedOffset, eqA1Y - 8, 6, 6);
-    eqA4Btn.setBounds(eqX0 + (3 * eqStep), eqA1Y, eqBW, eqBH); eqA4LED.setBounds(eqX0 + (3 * eqStep) + eqLedOffset, eqA1Y - 8, 6, 6);
-    eqA5Btn.setBounds(eqX0 + (0 * eqStep), eqA2Y, eqBW, eqBH); eqA5LED.setBounds(eqX0 + (0 * eqStep) + eqLedOffset, eqA2Y - 8, 6, 6);
-    eqA6Btn.setBounds(eqX0 + (1 * eqStep), eqA2Y, eqBW, eqBH); eqA6LED.setBounds(eqX0 + (1 * eqStep) + eqLedOffset, eqA2Y - 8, 6, 6);
-    eqA7Btn.setBounds(eqX0 + (2 * eqStep), eqA2Y, eqBW, eqBH); eqA7LED.setBounds(eqX0 + (2 * eqStep) + eqLedOffset, eqA2Y - 8, 6, 6);
-    eqA8Btn.setBounds(eqX0 + (3 * eqStep), eqA2Y, eqBW, eqBH); eqA8LED.setBounds(eqX0 + (3 * eqStep) + eqLedOffset, eqA2Y - 8, 6, 6);
+    // === [FILTERS] (left half) ===
+    filterAEnableBtn.setBounds(50, 266, buttonW, buttonH);
+    filterAEnableLED.setBounds(63, 254, 10, 10);
+    polesAKnob.setBounds(90, 259, knobSize, knobSize);
 
-    // Filter B row (+40px shift right)
-    filterBEnableBtn.setBounds(55, rowBBtnY, bW, bH);
-    filterBEnableLED.setBounds(68, rowBLedY, 10, 10);
-    lpBBtn.setBounds(100, rowBBtnY, bW, bH);  lpBLED.setBounds(113, rowBLedY, 10, 10);
-    hpBBtn.setBounds(150, rowBBtnY, bW, bH);  hpBLED.setBounds(163, rowBLedY, 10, 10);
-    bpBBtn.setBounds(200, rowBBtnY, bW, bH);  bpBLED.setBounds(213, rowBLedY, 10, 10);
-    ntBBtn.setBounds(250, rowBBtnY, bW, bH);  ntBLED.setBounds(263, rowBLedY, 10, 10);
-    polesBKnob.setBounds(358, rowBKnobY, kS, kS);
-    eqB1Btn.setBounds(eqX0 + (0 * eqStep), eqB1Y, eqBW, eqBH); eqB1LED.setBounds(eqX0 + (0 * eqStep) + eqLedOffset, eqB1Y - 8, 6, 6);
-    eqB2Btn.setBounds(eqX0 + (1 * eqStep), eqB1Y, eqBW, eqBH); eqB2LED.setBounds(eqX0 + (1 * eqStep) + eqLedOffset, eqB1Y - 8, 6, 6);
-    eqB3Btn.setBounds(eqX0 + (2 * eqStep), eqB1Y, eqBW, eqBH); eqB3LED.setBounds(eqX0 + (2 * eqStep) + eqLedOffset, eqB1Y - 8, 6, 6);
-    eqB4Btn.setBounds(eqX0 + (3 * eqStep), eqB1Y, eqBW, eqBH); eqB4LED.setBounds(eqX0 + (3 * eqStep) + eqLedOffset, eqB1Y - 8, 6, 6);
-    eqB5Btn.setBounds(eqX0 + (0 * eqStep), eqB2Y, eqBW, eqBH); eqB5LED.setBounds(eqX0 + (0 * eqStep) + eqLedOffset, eqB2Y - 8, 6, 6);
-    eqB6Btn.setBounds(eqX0 + (1 * eqStep), eqB2Y, eqBW, eqBH); eqB6LED.setBounds(eqX0 + (1 * eqStep) + eqLedOffset, eqB2Y - 8, 6, 6);
-    eqB7Btn.setBounds(eqX0 + (2 * eqStep), eqB2Y, eqBW, eqBH); eqB7LED.setBounds(eqX0 + (2 * eqStep) + eqLedOffset, eqB2Y - 8, 6, 6);
-    eqB8Btn.setBounds(eqX0 + (3 * eqStep), eqB2Y, eqBW, eqBH); eqB8LED.setBounds(eqX0 + (3 * eqStep) + eqLedOffset, eqB2Y - 8, 6, 6);
+    filterBEnableBtn.setBounds(50, 344, buttonW, buttonH);
+    filterBEnableLED.setBounds(63, 332, 10, 10);
+    polesBKnob.setBounds(90, 337, knobSize, knobSize);
 
-    // === [LFO] section (shifted left ~30px) ===
-    // LFO A row
-    lfoASpeedKnob.setBounds(500, rowAKnobY, kS, kS);
-    lfoADepthKnob.setBounds(545, rowAKnobY, kS, kS);
-    lfoASyncBtn.setBounds(590, rowABtnY, bW, bH);
-    lfoASyncLED.setBounds(603, rowALedY, 10, 10);
-    // LFO Link button at end of LFO A row
-    lfoLinkBtn.setBounds(640, rowABtnY, bW, bH);
-    lfoLinkLED.setBounds(653, rowALedY, 10, 10);
+    constexpr int modelX = 132;
+    constexpr int modelW = 95;
+    constexpr int modelStep = 99;
+    constexpr int modelH = 22;
+    constexpr int rowAClassicY = 253;
+    constexpr int rowAEq1Y = 279;
+    constexpr int rowAEq2Y = 305;
+    constexpr int rowBClassicY = 331;
+    constexpr int rowBEq1Y = 357;
+    constexpr int rowBEq2Y = 383;
 
-    // LFO B row
-    lfoBSpeedKnob.setBounds(500, rowBKnobY, kS, kS);
-    lfoBDepthKnob.setBounds(545, rowBKnobY, kS, kS);
-    lfoBSyncBtn.setBounds(590, rowBBtnY, bW, bH);
-    lfoBSyncLED.setBounds(603, rowBLedY, 10, 10);
+    lpABtn.setBounds(modelX + modelStep * 0, rowAClassicY, modelW, modelH);
+    hpABtn.setBounds(modelX + modelStep * 1, rowAClassicY, modelW, modelH);
+    bpABtn.setBounds(modelX + modelStep * 2, rowAClassicY, modelW, modelH);
+    ntABtn.setBounds(modelX + modelStep * 3, rowAClassicY, modelW, modelH);
+    eqA1Btn.setBounds(modelX + modelStep * 0, rowAEq1Y, modelW, modelH);
+    eqA2Btn.setBounds(modelX + modelStep * 1, rowAEq1Y, modelW, modelH);
+    eqA3Btn.setBounds(modelX + modelStep * 2, rowAEq1Y, modelW, modelH);
+    eqA4Btn.setBounds(modelX + modelStep * 3, rowAEq1Y, modelW, modelH);
+    eqA5Btn.setBounds(modelX + modelStep * 0, rowAEq2Y, modelW, modelH);
+    eqA6Btn.setBounds(modelX + modelStep * 1, rowAEq2Y, modelW, modelH);
+    eqA7Btn.setBounds(modelX + modelStep * 2, rowAEq2Y, modelW, modelH);
+    eqA8Btn.setBounds(modelX + modelStep * 3, rowAEq2Y, modelW, modelH);
 
-    // === [MORPH] section (x: 730-880) ===
-    // Row 1: Enable + Morph knob
-    morphEnableBtn.setBounds(745, rowABtnY, bW, bH);
-    morphEnableLED.setBounds(758, rowALedY, 10, 10);
-    morphKnob.setBounds(805, rowAKnobY, kS, kS);
+    lpBBtn.setBounds(modelX + modelStep * 0, rowBClassicY, modelW, modelH);
+    hpBBtn.setBounds(modelX + modelStep * 1, rowBClassicY, modelW, modelH);
+    bpBBtn.setBounds(modelX + modelStep * 2, rowBClassicY, modelW, modelH);
+    ntBBtn.setBounds(modelX + modelStep * 3, rowBClassicY, modelW, modelH);
+    eqB1Btn.setBounds(modelX + modelStep * 0, rowBEq1Y, modelW, modelH);
+    eqB2Btn.setBounds(modelX + modelStep * 1, rowBEq1Y, modelW, modelH);
+    eqB3Btn.setBounds(modelX + modelStep * 2, rowBEq1Y, modelW, modelH);
+    eqB4Btn.setBounds(modelX + modelStep * 3, rowBEq1Y, modelW, modelH);
+    eqB5Btn.setBounds(modelX + modelStep * 0, rowBEq2Y, modelW, modelH);
+    eqB6Btn.setBounds(modelX + modelStep * 1, rowBEq2Y, modelW, modelH);
+    eqB7Btn.setBounds(modelX + modelStep * 2, rowBEq2Y, modelW, modelH);
+    eqB8Btn.setBounds(modelX + modelStep * 3, rowBEq2Y, modelW, modelH);
 
-    // Row 2: Morph LFO speed + depth + sync
-    morphLfoSpeedKnob.setBounds(745, rowBKnobY, kS, kS);
-    morphLfoDepthKnob.setBounds(805, rowBKnobY, kS, kS);
-    morphLfoSyncBtn.setBounds(855, rowBBtnY, bW, bH);
-    morphLfoSyncLED.setBounds(868, rowBLedY, 10, 10);
+    routingBtn.setBounds(538, 266, 60, buttonH);
+    routingLED.setBounds(563, 254, 10, 10);
+    smooth1Btn.setBounds(558, 340, 20, 20);
 
-    // === [MASTER] section (x: 930-1150) ===
-    // Row A (upper): ZOut, Bypass, Smooth buttons
-    zOutBtn.setBounds(975, rowABtnY, bW, bH);
-    zOutLED.setBounds(988, rowALedY, 10, 10);
-    bypassBtn.setBounds(1040, rowABtnY, bW, bH);
-    bypassLED.setBounds(1053, rowALedY, 10, 10);
-    // Smooth buttons (stacked vertically, 20x20 each, 4px gap)
-    smooth1Btn.setBounds(1113, 262, 20, 20);
-    smooth2Btn.setBounds(1113, 286, 20, 20);
-    smooth3Btn.setBounds(1113, 310, 20, 20);
+    // === [LFO] ===
+    lfoASpeedKnob.setBounds(626, 258, knobSize, knobSize);
+    lfoADepthKnob.setBounds(668, 258, knobSize, knobSize);
+    lfoASyncBtn.setBounds(710, 266, buttonW, buttonH);
+    lfoASyncLED.setBounds(723, 254, 10, 10);
+    lfoLinkBtn.setBounds(754, 266, buttonW, buttonH);
+    lfoLinkLED.setBounds(767, 254, 10, 10);
 
-    // Row B (lower): Input, Level, Mix knobs
-    inputKnob.setBounds(952, rowBKnobY, kS, kS);
-    outputKnob.setBounds(1002, rowBKnobY, kS, kS);
-    mixKnob.setBounds(1052, rowBKnobY, kS, kS);
+    lfoBSpeedKnob.setBounds(626, 336, knobSize, knobSize);
+    lfoBDepthKnob.setBounds(668, 336, knobSize, knobSize);
+    lfoBSyncBtn.setBounds(710, 344, buttonW, buttonH);
+    lfoBSyncLED.setBounds(723, 332, 10, 10);
+
+    // === [MORPH] ===
+    morphEnableBtn.setBounds(814, 266, buttonW, buttonH);
+    morphEnableLED.setBounds(827, 254, 10, 10);
+    morphKnob.setBounds(861, 258, knobSize, knobSize);
+    smooth2Btn.setBounds(911, 263, 20, 20);
+    smooth3Btn.setBounds(949, 263, 20, 20);
+
+    morphLfoSpeedKnob.setBounds(814, 336, knobSize, knobSize);
+    morphLfoDepthKnob.setBounds(856, 336, knobSize, knobSize);
+    morphLfoSyncBtn.setBounds(900, 344, buttonW, buttonH);
+    morphLfoSyncLED.setBounds(913, 332, 10, 10);
+
+    // === [MASTER] ===
+    zOutBtn.setBounds(1003, 266, buttonW, buttonH);
+    zOutLED.setBounds(1016, 254, 10, 10);
+    bypassBtn.setBounds(1060, 266, buttonW, buttonH);
+    bypassLED.setBounds(1073, 254, 10, 10);
+
+    inputKnob.setBounds(999, 336, knobSize, knobSize);
+    outputKnob.setBounds(1055, 336, knobSize, knobSize);
+    mixKnob.setBounds(1111, 336, knobSize, knobSize);
 }

@@ -12,20 +12,23 @@ The old `sleepingsw0rd/Z-Filter` repo remains the v1/prototype reference. v2 rel
 
 | Variant | Screenshot | Notes |
 | --- | --- | --- |
-| `Z-FilterMini2` | ![Mini](GUI/screenshot-mini.png) | Single filter, compact UI |
-| `Z-Filter2` | ![Main](GUI/Screenshot-main.png) | Primary Main variant, shared baseline for new work |
-| `Z-FilterXL2` | ![XL](GUI/Screenshot-XL.png) | Dual filter, morph, expanded UI |
+| `Z-FilterMini2` | ![Mini](GUI/screenshot-mini.png) | Four classic filters, compact UI |
+| `Z-Filter2` | ![Main](GUI/Screenshot-main.png) | Classic, EQ Morph, and analog filters with A/B morph, LFO, and envelope modulation |
+| `Z-FilterXL2` | ![XL](GUI/Screenshot-XL.png) | Dual filters, serial/parallel routing, dual LFOs, and dedicated morph LFO |
 
 ## Downloads
 
-- Latest release: `https://github.com/sleepingsw0rd/Z-Filter-v2/releases/latest`
-- Old v1/prototype repo: `https://github.com/sleepingsw0rd/Z-Filter`
+- [Latest release](https://github.com/sleepingsw0rd/Z-Filter-v2/releases/latest)
+- [Old v1/prototype repo](https://github.com/sleepingsw0rd/Z-Filter)
 
 Each release publishes immutable versioned assets:
 
 - `Z-Filter2-x.y.z-win-vst3.zip`
 - `Z-FilterMini2-x.y.z-win-vst3.zip`
 - `Z-FilterXL2-x.y.z-win-vst3.zip`
+- `Z-Filter2-x.y.z-win-standalone.zip`
+- `Z-FilterMini2-x.y.z-win-standalone.zip`
+- `Z-FilterXL2-x.y.z-win-standalone.zip`
 
 ## Build
 
@@ -55,6 +58,21 @@ Outputs:
 - `build/ZFilterMini2_artefacts/Release/VST3/Z-FilterMini2.vst3`
 - `build/ZFilterXL2_artefacts/Release/VST3/Z-FilterXL2.vst3`
 
+Standalone executables are built under each target's `Release/Standalone` directory and are included by the current release workflow.
+
+## Validation
+
+The repository locks the public parameter/state contract and deterministic DSP output for all three variants:
+
+```powershell
+ctest --test-dir build -C Release --output-on-failure
+$pluginval = ./scripts/Get-Pluginval.ps1
+./scripts/Run-Pluginval.ps1 -PluginvalPath $pluginval -BuildDir build -StrictnessLevel 5
+```
+
+See [docs/compatibility-contract.md](docs/compatibility-contract.md) before changing parameters, state serialization, filter ordering, or DSP arithmetic.
+See [docs/project-status.md](docs/project-status.md) for the dated recovery audit and remaining gaps.
+
 ## Versioning
 
 - `VERSION` is the single source of truth for the repo release version.
@@ -69,6 +87,8 @@ Outputs:
 - Shared work lands once and is consumed by all three variants in one build
 - Release binaries are never committed to the repo
 
+The old `v2-repo` branch is retained temporarily as the source of the v2.1.1 release and should be removed after the resurrection work is merged and verified on `main`.
+
 Legacy tags preserved before the reorg:
 
 - `legacy-main-1.0.0`
@@ -78,3 +98,9 @@ Legacy tags preserved before the reorg:
 ## Release Process
 
 See [docs/release-process.md](docs/release-process.md).
+
+## Licensing
+
+Airwindows-derived DSP retains its upstream MIT notice; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The Z-Filter project's own license has not yet been declared.
+
+Development and validation guidance is in [CONTRIBUTING.md](CONTRIBUTING.md).

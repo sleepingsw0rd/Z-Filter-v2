@@ -1,29 +1,37 @@
 #pragma once
 
+#include <array>
+
 #include "PluginProcessor.h"
+#include "Shared/DotMatrixLCD.h"
 #include "Shared/UiPrimitives.h"
 
-class DotMatrixLCD : public juce::Component
+class FilterResponseWindow;
+
+class InfoOverlayComponent : public juce::Component
 {
 public:
-    DotMatrixLCD();
+    InfoOverlayComponent();
 
-    void setText(int row, const juce::String& text);
     void paint(juce::Graphics& g) override;
+    void resized() override;
+    void mouseUp(const juce::MouseEvent& e) override;
+
+    std::function<void()> onClose;
 
 private:
-    static constexpr int kRows = 4;
-    static constexpr int kCols = 31;
-    static constexpr int kCharW = 5;
-    static constexpr int kCharH = 7;
+    static constexpr int tabCount = 6;
 
-    juce::String rows[kRows];
-    bool dirty = true;
+    void setActiveTab(int newTab);
+    void refreshTabState();
 
-    static const uint8_t font5x7[];
-    void drawChar(juce::Graphics& g, char ch, float x, float y, float dotSize, float dotPitch) const;
+    juce::TextEditor body;
+    std::array<RoundButtonComponent, tabCount> tabButtons;
+    RoundButtonComponent closeButton;
+    juce::Rectangle<int> panelBounds;
+    int activeTab = 0;
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DotMatrixLCD)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(InfoOverlayComponent)
 };
 
 class ZFilterEditor : public juce::AudioProcessorEditor,
@@ -42,7 +50,7 @@ private:
     ZFilterProcessor& processorRef;
 
     juce::Image backgroundImage;
-    DotMatrixLCD lcd;
+    DotMatrixLCD lcd { 31 };
 
     KnobComponent frequencyKnob { KnobComponent::Large };
     KnobComponent filterAKnob { KnobComponent::Small };
@@ -62,6 +70,8 @@ private:
     KnobComponent lfoDepthKnob { KnobComponent::Small };
 
     RoundButtonComponent bypassBtn;
+    RoundButtonComponent infoBtn;
+    RoundButtonComponent responseBtn;
     RoundButtonComponent lfoSyncBtn;
     RoundButtonComponent zOutBtn;
 
@@ -81,6 +91,9 @@ private:
     LEDComponent filterBLED;
     LEDComponent lfoTargetLED;
 
+    InfoOverlayComponent infoOverlay;
+    std::unique_ptr<FilterResponseWindow> responseWindow;
+
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> frequencyAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> resonanceAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> eqQAAttachment;
@@ -99,6 +112,8 @@ private:
 
     void applyFilterSelectorChange(bool isA, double knobValue);
     double getFilterSelectorValue(bool enabled, int typeIndex) const;
+    void setInfoOverlayVisible(bool shouldBeVisible);
+    void setResponseWindowVisible(bool shouldBeVisible);
     void updateDisplay();
 
     bool syncingFilterSelectors = false;

@@ -22,6 +22,12 @@ inline double zEqCutoffNormToHz(double normalized)
     return 20.0 * std::pow(1000.0, t);
 }
 
+inline double zEqHighCutoffHotness(double cutoffNorm)
+{
+    const auto x = juce::jlimit(0.0, 1.0, (cutoffNorm - 0.70) / 0.30);
+    return x * x * (3.0 - (2.0 * x));
+}
+
 inline double zEqFrameResonanceScale(aw::zeq::ZEqFrameType type, double userScale)
 {
     const auto scale = juce::jlimit(0.125, 8.0, userScale);
@@ -41,7 +47,10 @@ inline double zEqFrameResonanceScale(aw::zeq::ZEqFrameType type, double userScal
     return scale;
 }
 
-inline double zEqFrameGainDbForShape(aw::zeq::ZEqFrameType type, double gainDb, double userScale)
+inline double zEqFrameGainDbForShape(aw::zeq::ZEqFrameType type,
+                                     double gainDb,
+                                     double userScale,
+                                     double hotCutoff)
 {
     const auto scale = juce::jlimit(0.125, 8.0, userScale);
 
@@ -49,7 +58,8 @@ inline double zEqFrameGainDbForShape(aw::zeq::ZEqFrameType type, double gainDb, 
     {
         case aw::zeq::ZEqFrameType::ZLowShelf:
         case aw::zeq::ZEqFrameType::ZHighShelf:
-            return juce::jlimit(-18.0, 18.0, gainDb * std::pow(scale, 0.35));
+            return juce::jlimit(-18.0, 18.0,
+                                gainDb * std::pow(scale, 0.35) * (1.0 - (0.45 * hotCutoff)));
 
         case aw::zeq::ZEqFrameType::ZPeak:
         case aw::zeq::ZEqFrameType::ZLowPeak:
@@ -72,11 +82,19 @@ inline ZEqMorphRuntime buildZEqMorphRuntime(const ZEqMorphPreset& preset,
     const auto morph = std::isfinite(morphOverride)
         ? juce::jlimit(0.0, 1.0, morphOverride)
         : juce::jlimit(0.0, 1.0, static_cast<double>(preset.bakedMorph));
+    const auto hotCutoff = zEqHighCutoffHotness(cutoffNorm);
     const auto resoScale = juce::jlimit(0.125, 8.0, resonanceScale);
-    const auto frameAResoScale = zEqFrameResonanceScale(preset.frameA, resoScale);
-    const auto frameBResoScale = zEqFrameResonanceScale(preset.frameB, resoScale);
-    const auto frameAGainDb = zEqFrameGainDbForShape(preset.frameA, static_cast<double>(preset.frameAGainDb), resoScale);
-    const auto frameBGainDb = zEqFrameGainDbForShape(preset.frameB, static_cast<double>(preset.frameBGainDb), resoScale);
+    const auto protectedResoScale = resoScale * (1.0 - (0.30 * hotCutoff));
+    const auto frameAResoScale = zEqFrameResonanceScale(preset.frameA, protectedResoScale);
+    const auto frameBResoScale = zEqFrameResonanceScale(preset.frameB, protectedResoScale);
+    const auto frameAGainDb = zEqFrameGainDbForShape(preset.frameA,
+                                                     static_cast<double>(preset.frameAGainDb),
+                                                     resoScale,
+                                                     hotCutoff);
+    const auto frameBGainDb = zEqFrameGainDbForShape(preset.frameB,
+                                                     static_cast<double>(preset.frameBGainDb),
+                                                     resoScale,
+                                                     hotCutoff);
 
     const auto coeffA = aw::zeq::buildFrameCoeffs(preset.frameA,
                                                    freqHz,
@@ -98,7 +116,7 @@ inline ZEqMorphRuntime buildZEqMorphRuntime(const ZEqMorphPreset& preset,
         runtime.coeffs = {};
 
     runtime.trimLinear = std::pow(10.0, static_cast<double>(preset.bakedTrimDb) / 20.0);
-    runtime.drive = juce::jlimit(0.0, 1.0, static_cast<double>(preset.bakedDrive));
+    runtime.drive = juce::jlimit(0.0, 1.0, static_cast<double>(preset.bakedDrive) * (1.0 - (0.75 * hotCutoff)));
     runtime.normalizedFreq = freqHz / sampleRate;
     return runtime;
 }

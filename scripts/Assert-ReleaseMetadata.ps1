@@ -18,9 +18,9 @@ if ([System.IO.Path]::IsPathRooted($BuildDir)) {
 }
 
 $variants = @(
-    @{ Target = "ZFilter2"; Product = "Z-Filter2"; Bundle = "Z-Filter2.vst3" },
-    @{ Target = "ZFilterMini2"; Product = "Z-FilterMini2"; Bundle = "Z-FilterMini2.vst3" },
-    @{ Target = "ZFilterXL2"; Product = "Z-FilterXL2"; Bundle = "Z-FilterXL2.vst3" }
+    @{ Target = "ZFilter2"; Product = "Z-Filter2"; Bundle = "Z-Filter2.vst3"; Standalone = "Z-Filter2.exe" },
+    @{ Target = "ZFilterMini2"; Product = "Z-FilterMini2"; Bundle = "Z-FilterMini2.vst3"; Standalone = "Z-FilterMini2.exe" },
+    @{ Target = "ZFilterXL2"; Product = "Z-FilterXL2"; Bundle = "Z-FilterXL2.vst3"; Standalone = "Z-FilterXL2.exe" }
 )
 
 foreach ($variant in $variants) {
@@ -41,6 +41,20 @@ foreach ($variant in $variants) {
 
     if ($moduleInfo.Version -ne $Version) {
         throw "Unexpected module version for $($variant.Product): $($moduleInfo.Version) (expected $Version)"
+    }
+
+    $standalonePath = Join-Path $resolvedBuildDir "$($variant.Target)_artefacts/Release/Standalone/$($variant.Standalone)"
+    if (-not (Test-Path $standalonePath)) {
+        throw "Missing Standalone executable for $($variant.Product): $standalonePath"
+    }
+
+    $standaloneInfo = (Get-Item $standalonePath).VersionInfo
+    if ($standaloneInfo.ProductName -ne $variant.Product) {
+        throw "Unexpected Standalone product name for $($variant.Product): $($standaloneInfo.ProductName)"
+    }
+
+    if ($standaloneInfo.ProductVersion -ne $Version) {
+        throw "Unexpected Standalone version for $($variant.Product): $($standaloneInfo.ProductVersion) (expected $Version)"
     }
 }
 

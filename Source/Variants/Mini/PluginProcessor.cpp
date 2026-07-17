@@ -1,6 +1,36 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "Shared/Dither.h"
 #include "Shared/VersionedState.h"
+
+namespace
+{
+struct MiniBlockParameters
+{
+    int filterType;
+    bool bypassed;
+    bool frequencySmoothEnabled;
+    float mix;
+    float input;
+    float frequency;
+    float output;
+    float poles;
+};
+
+MiniBlockParameters readBlockParameters(juce::AudioProcessorValueTreeState& apvts) noexcept
+{
+    return {
+        static_cast<int>(*apvts.getRawParameterValue("filterType")),
+        *apvts.getRawParameterValue("bypass") > 0.5f,
+        *apvts.getRawParameterValue("freqSmooth") > 0.5f,
+        *apvts.getRawParameterValue("mix"),
+        *apvts.getRawParameterValue("input"),
+        *apvts.getRawParameterValue("frequency"),
+        *apvts.getRawParameterValue("output"),
+        *apvts.getRawParameterValue("poles")
+    };
+}
+}
 
 ZFilterMiniProcessor::ZFilterMiniProcessor()
     : AudioProcessor(BusesProperties()
@@ -78,8 +108,8 @@ void ZFilterMiniProcessor::prepareToPlay(double, int)
     mixA = mixB = 0.0;
     freqA = freqB = 0.5;
 
-    fpdL = 1; while (fpdL < 16386) fpdL = (uint32_t)rand() * (uint32_t)UINT32_MAX;
-    fpdR = 1; while (fpdR < 16386) fpdR = (uint32_t)rand() * (uint32_t)UINT32_MAX;
+    zfilter::dsp::initialiseNoiseSource(fpdL);
+    zfilter::dsp::initialiseNoiseSource(fpdR);
 }
 
 void ZFilterMiniProcessor::releaseResources() {}
@@ -103,15 +133,14 @@ void ZFilterMiniProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
     for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
         buffer.clear(i, 0, buffer.getNumSamples());
 
-    // Read parameters
-    const int filterType = (int)*apvts.getRawParameterValue("filterType");
-    const bool bypassed = *apvts.getRawParameterValue("bypass") > 0.5f;
-    const bool freqSmoothEnabled = *apvts.getRawParameterValue("freqSmooth") > 0.5f;
-    const float mixParam = *apvts.getRawParameterValue("mix");
-    const float A = *apvts.getRawParameterValue("input");
-    const float B = *apvts.getRawParameterValue("frequency");
-    const float C = *apvts.getRawParameterValue("output");
-    const float D = *apvts.getRawParameterValue("poles");
+    processStereoBlock(buffer);
+}
+
+void ZFilterMiniProcessor::processStereoBlock(juce::AudioBuffer<float>& buffer)
+{
+
+    const auto [filterType, bypassed, freqSmoothEnabled, mixParam, A, B, C, D]
+        = readBlockParameters(apvts);
 
     freqA = freqB;
     freqB = (double)B;
@@ -267,8 +296,8 @@ void ZFilterMiniProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
         double inputSampleL = channelL[i];
         double inputSampleR = channelR[i];
 
-        if (fabs(inputSampleL) < 1.18e-23) inputSampleL = fpdL * 1.18e-17;
-        if (fabs(inputSampleR) < 1.18e-23) inputSampleR = fpdR * 1.18e-17;
+        inputSampleL = zfilter::dsp::suppressDenormal(inputSampleL, fpdL);
+        inputSampleR = zfilter::dsp::suppressDenormal(inputSampleR, fpdR);
 
         double overallDrySampleL = inputSampleL;
         double overallDrySampleR = inputSampleR;
@@ -457,13 +486,8 @@ void ZFilterMiniProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::
             inputSampleR = (inputSampleR * mix) + (overallDrySampleR * (1.0 - mix));
         }
 
-        // Dither
-        int expon; frexpf((float)inputSampleL, &expon);
-        fpdL ^= fpdL << 13; fpdL ^= fpdL >> 17; fpdL ^= fpdL << 5;
-        inputSampleL += ((double(fpdL) - uint32_t(0x7fffffff)) * 5.5e-36l * pow(2, expon + 62));
-        frexpf((float)inputSampleR, &expon);
-        fpdR ^= fpdR << 13; fpdR ^= fpdR >> 17; fpdR ^= fpdR << 5;
-        inputSampleR += ((double(fpdR) - uint32_t(0x7fffffff)) * 5.5e-36l * pow(2, expon + 62));
+        inputSampleL = zfilter::dsp::applyFloatDither(inputSampleL, fpdL);
+        inputSampleR = zfilter::dsp::applyFloatDither(inputSampleR, fpdR);
 
         channelL[i] = (float)inputSampleL;
         channelR[i] = (float)inputSampleR;
